@@ -1,0 +1,13 @@
+{
+  "name": "golden-generation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Golden Generation: draft a World Cup XI and try to win all seven matches without conceding.",
+  "scripts": {
+    "data": "node tools/build-data.js",
+    "test": "node --test",
+    "calibrate": "node tools/calibrate.js",
+    "build:browse": "node tools/build-browse.js"
+  }
+}
