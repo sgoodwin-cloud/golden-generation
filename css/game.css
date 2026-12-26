@@ -70,7 +70,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .credit { font-size: 11px; line-height: 1.5; color: var(--grey); padding: 14px 6px; }
 .credit a { color: inherit; }
 
+/* The squad waits for the names to stop. Hidden, so nothing can be tapped early. */
+.spinning .scroll, .spinning .actions { visibility: hidden; }
+
 /* Match and result */
+.tabs { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 16px 8px; }
+.tabs .chip { min-height: 36px; }
+td small { color: var(--grey); font-size: 11px; font-weight: 400; }
 .score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding-top: 14px; text-align: center; }
 .score .team { font-weight: 800; font-size: 17px; line-height: 1.15; }
 .score .goals { font-stretch: 125%; font-weight: 900; font-size: 48px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -85,7 +91,7 @@ th, td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--lin
 th:first-child, td:first-child { text-align: left; }
 th { font-size: 12px; color: var(--grey); font-weight: 600; }
 tr.you td { font-weight: 800; }
-.result-title { font-size: 46px; color: var(--ink); }
+.result-title { font-size: 40px; color: var(--ink); }
 .summary { font-size: 14px; line-height: 1.4; color: var(--grey); padding-top: 4px; }
 .fixture { display: flex; gap: 10px; align-items: center; min-height: 30px; font-size: 14px; border-bottom: 1px solid var(--line); padding: 3px 6px; }
 .fixture .stage { width: 92px; color: var(--grey); }

@@ -6,6 +6,7 @@ import { FORMATIONS, STYLES, POSITIONS, partialHeadline } from './team.js';
 import { newDraft, roll, reroll, pick, eligible, openSlots } from './draft.js';
 import { playTournament, opponentPool } from './tournament.js';
 import { loadSave, writeSave } from './save.js';
+import { runStats } from './stats.js';
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
 
 const app = document.getElementById('app');
@@ -18,6 +19,7 @@ const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let screen = 'home';
 let selected = null; // player id chosen but not yet added
 let confirmNew = false;
+let tab = 'team'; // which half of the end screen is showing
 let ticking = 0; // animation frame of a roll or a match
 let shownScreen = '';
 
@@ -85,7 +87,7 @@ const SCREENS = {
         <section class="choose"><h2>Style</h2><div class="chips three">${Object.keys(STYLES).map((k) => chip('style', k, cap(k))).join('')}</div></section>
         <section class="choose"><h2>Mode</h2><div class="chips two">${chip('mode', 'classic', 'Classic')}${chip('mode', 'memory', 'From memory')}</div>
           <p class="hint">${s.mode === 'classic' ? 'Every rating is on show.' : 'Ratings stay hidden until your XI is picked.'}</p></section>
-        ${CREDIT}<p class="credit">Prototype 1</p>
+        ${CREDIT}<p class="credit">Prototype 2</p>
       </div>
       <div class="actions">
         ${going ? button('resume', `Carry on (${run().draft.picks.length === 11 ? 'tournament' : `pick ${run().draft.picks.length + 1} of 11`})`, 'go') : ''}
@@ -98,10 +100,12 @@ const SCREENS = {
     const squad = squads[d.current];
     const can = new Set(eligible(d, squads).map((p) => p.id));
     const taken = new Set(d.picks.map((p) => p.id));
-    const groups = [...POSITIONS].reverse().map((pos) => {
+    const open = openSlots(d);
+    // Full positions drop to the bottom of the list.
+    const groups = [...POSITIONS].reverse().sort((a, b) => (open[a] === 0) - (open[b] === 0)).map((pos) => {
       const rows = squad.players.filter((p) => p.pos === pos).sort(bySquadOrder)
         .map((p) => playerRow(p, squad.code, { open: can.has(p.id), note: taken.has(p.id) ? 'In your XI' : '' }));
-      const full = openSlots(d)[pos] === 0;
+      const full = open[pos] === 0;
       return rows.length ? `<h2 class="group">${POSITION_NAMES[pos]}${full ? ' (full)' : ''}</h2>${rows.join('')}` : '';
     });
     return `<header class="turf head"><div class="bar"><button type="button" class="link" data-act="home">Menu</button><span>Pick ${d.picks.length + 1} of 11</span><span>${d.formation}, ${d.style}</span></div>
@@ -170,14 +174,35 @@ const SCREENS = {
     const shootouts = res.matches.filter((m) => m.pens && m.winner === 0).length;
     return `<header class="plainhead"><h1 class="big result-title">${resultTitle(res)}</h1>
         <p class="summary">${count(res.wins, 'win', 'wins')}, ${shootouts ? `${count(shootouts, 'shoot-out win', 'shoot-out wins')}, ` : ''}${goals} scored, ${res.conceded} let in.${top ? ` Top scorer ${esc(shortName(top.name))}, ${top.goals}.` : ''}</p></header>
-      <div class="scroll flush"><div class="turf board">${pitch(d.formation, d.picks)}</div>
-        <div class="pad">${fixtures.join('')}${CREDIT}</div></div>
+      <div class="tabs">${['team', 'stats'].map((t) => `<button type="button" class="chip${tab === t ? ' on' : ''}" data-act="tab" data-tab="${t}" aria-pressed="${tab === t}">${t === 'team' ? 'Matches' : 'Stats'}</button>`).join('')}</div>
+      <div class="scroll flush">${tab === 'team' ? `<div class="turf board">${pitch(d.formation, d.picks)}</div>
+        <div class="pad">${fixtures.join('')}${CREDIT}</div>` : `<div class="pad">${statsPanel(res, d)}${CREDIT}</div>`}</div>
       <div class="actions two">${button('again', 'Play again', 'go')}${button('home', 'Change setup')}</div>`;
   },
 };
 
+function statsPanel(res, d) {
+  const s = runStats(res.matches, d.picks);
+  const goal = (g) => (g ? `${g.minute}’, ${esc(shortName(g.name))}` : null);
+  const win = s.biggestWin;
+  const facts = [
+    ['Matches played', s.played], ['Goals scored', s.scored], ['Goals let in', s.conceded],
+    ['Clean sheets', s.cleanSheets], ['Shots', s.shots], ['Shots on target', s.onTarget],
+    ['Shots that went in', s.conversion === null ? null : `${s.conversion}%`],
+    ['Average possession', s.possession === null ? null : `${s.possession}%`],
+    ['Shots faced', s.shotsFaced], ['Saves', s.saves], ['Hat-tricks', s.hatTricks],
+    ['Biggest win', win ? `${win.score[0]}–${win.score[1]} v ${esc(win.opponent)}` : null],
+    ['Fastest goal', goal(s.fastest)], ['Latest goal', goal(s.latest)],
+  ].filter(([, v]) => v !== null);
+  const assists = s.players[0].assists !== null;
+  const rows = s.players.map((p) => `<tr><td>${esc(p.name)} <small>${p.pos}</small></td><td>${p.goals}</td>${assists ? `<td>${p.assists}</td>` : ''}</tr>`);
+  return `<table><tr><th>Player</th><th>Goals</th>${assists ? '<th>Assists</th>' : ''}</tr>${rows.join('')}</table>
+    <table><tr><th>Your run</th><th></th></tr>${facts.map(([k, v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('')}</table>`;
+}
+
 function render() {
   cancelAnimationFrame(ticking);
+  app.classList.remove('spinning');
   const scroll = app.querySelector('.scroll');
   const top = screen === shownScreen && scroll ? scroll.scrollTop : 0;
   app.innerHTML = SCREENS[screen]();
@@ -198,7 +223,10 @@ const go = (to) => { screen = to; render(); };
 /** Draw the next squad and flick through a few names before landing on it. */
 function showRoll(animate) {
   go('roll');
-  if (!animate || still) return;
+  if (!animate) return;
+  app.querySelector('.scroll').scrollTop = 0;
+  if (still) return;
+  app.classList.add('spinning');
   const team = document.getElementById('team');
   const year = document.getElementById('year');
   const final = [team.textContent, year.textContent];
@@ -209,6 +237,7 @@ function showRoll(animate) {
     if (now - start > 550) {
       [team.textContent, year.textContent] = final;
       fit(team);
+      app.classList.remove('spinning');
       return;
     }
     if (now - last > 70) {
@@ -300,6 +329,7 @@ const ACTIONS = {
     startDraft();
   },
   resume,
+  tab(data) { tab = data.tab; render(); app.querySelector('.scroll').scrollTop = 0; },
   home() { confirmNew = false; selected = null; go('home'); },
   choose({ id }) {
     selected = Number(id);
@@ -343,7 +373,7 @@ const ACTIONS = {
     go('match');
     kickMatch();
   },
-  skip() { finishNow = null; run().done = true; keep(); go('result'); },
+  skip() { tab = 'team'; finishNow = null; run().done = true; keep(); go('result'); },
   again() {
     Object.assign(save.setup, { formation: run().draft.formation, style: run().draft.style, mode: run().mode });
     startDraft();

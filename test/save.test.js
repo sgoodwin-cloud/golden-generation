@@ -5,6 +5,8 @@ import { loadSave, writeSave, emptySave, SAVE_KEY } from '../js/save.js';
 import { shortName } from '../js/labels.js';
 import { partialHeadline, headline, strength } from '../js/team.js';
 import { draftXI } from '../js/calibrate.js';
+import { playTournament } from '../js/tournament.js';
+import { runStats } from '../js/stats.js';
 import { loadSquads } from '../js/squads.js';
 
 const store = () => {
@@ -48,4 +50,23 @@ test('the running attack and defence end on the real figures', () => {
   assert.equal(partialHeadline([], '4-3-3', 'attacking'), null);
   assert.ok(partialHeadline(xi.slice(0, 3), '4-3-3', 'attacking').attack > 40);
   assert.deepEqual(partialHeadline(xi, '4-3-3', 'attacking'), headline(strength(xi, '4-3-3', 'attacking')));
+});
+
+test('run stats add up to the matches, and cope with a run saved without them', () => {
+  const squads = loadSquads(JSON.parse(readFileSync(new URL('../data/squads.json', import.meta.url))));
+  for (let i = 0; i < 100; i++) {
+    const you = draftXI(squads, 'best', `stats:${i}`);
+    const { matches } = playTournament(squads, you, i);
+    const s = runStats(matches, you.xi);
+    assert.equal(s.players.reduce((a, p) => a + p.goals, 0), s.scored);
+    assert.ok(s.players.reduce((a, p) => a + p.assists, 0) <= s.scored);
+    assert.ok(s.scored <= s.onTarget && s.onTarget <= s.shots);
+    assert.ok(s.saves >= 0);
+    for (const m of matches) for (const g of m.goals) assert.notEqual(g.assist, g.id);
+    const old = matches.map(({ shots, onTarget, minutes, ...m }) => m);
+    const before = runStats(old, you.xi);
+    assert.equal(before.scored, s.scored);
+    assert.equal(before.shots, null);
+    assert.equal(before.players[0].assists, null);
+  }
 });

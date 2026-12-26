@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 26 Dec 2026 (milestone 2, prototype)
+Last updated: 26 Dec 2026 (milestone 2, prototype 2: Stuart's first feedback)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -32,6 +32,7 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | `js/rng.js` | Seeded random numbers, copied from Grassroots Manager. |
 | `index.html`, `css/game.css`, `js/app.js` | The game. |
 | `js/save.js` | The saved setup and run (version 1, `migrate()`). |
+| `js/stats.js` | Figures for the end screen's Stats tab. |
 | `js/labels.js` | Short names, result titles, country colours. |
 | `fonts/` | Archivo (SIL Open Font License), bundled. |
 | `browse.html`, `css/browse.css`, `js/browse.js` | The plain squad browser. |
@@ -42,6 +43,8 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 
 Look C, "Tactics board". Home (setup) → squad just rolled → pitch and pick → ... → your XI → each match → result.
 
+- A new squad's list stays hidden until the team name stops spinning. Full positions sit at the bottom of it.
+- The end screen has Matches and Stats tabs. Assists come from their own random stream, so they never change a result.
 - The new run's seed comes from `crypto.getRandomValues`; everything after it follows from the seed.
 - The tournament is played in full at kick-off and stored in the save, then revealed match by match, so an engine update can't rewrite a run in progress.
 - Saved in `localStorage`. Version 1 may need IndexedDB for history.
@@ -71,12 +74,12 @@ Opponents are real squads' best elevens, drawn from stronger slices of all 432 a
 
 | Draft | Cup: target | Cup: now | Perfect: target | Perfect: now |
 | --- | --- | --- | --- | --- |
-| Random picks | 3% | 0.3% | almost never | 0.0% |
-| Sensible picks (one of the best three, no rerolls) | 15% | 12% | 1% | 0.4% |
-| Best pick every time (rerolls a squad with nobody rated 85+) | 30% | 35% | 3% | 2.8% |
+| Random picks | 3% | 0.4% | almost never | 0.0% |
+| Sensible picks (one of the best three, no rerolls) | 15% | 11% | 1% | 0.3% |
+| Best pick every time (rerolls a squad with nobody rated 85+) | 30% | 34% | 3% | 2.1% |
 
-- All seven formations win within 2 points of each other. Attacking style wins more (15%) than defensive (10%) with fewer clean sheets to show for it; revisit after real play.
-- Goals per game: about 2.6 for a sensible XI, 3.7 for the best.
+- All seven formations win within 2 points of each other. Attacking style still wins more than defensive with fewer clean sheets to show for it; revisit after real play.
+- Goals per game: about 2.4 for a sensible XI, 3.3 for the best. Stuart asked for slightly smaller scores (26 Dec): matches with 7 or more goals went from 6% to 4% (sensible) and 15% to 10% (best).
 - Random picks miss their target: 68% go out in the group. Hitting 3% meant making players below 77 nearly identical, which would have made most picks meaningless.
 
 These figures are for the engine's own drafting bots; retune once the prototype has been played.
