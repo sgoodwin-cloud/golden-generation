@@ -11,12 +11,16 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; background: var(--paper); }
 body { color: var(--ink); font-family: Archivo, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
-#app { height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; }
+body { display: flex; flex-direction: column; }
+/* Behind the phone's status bar, so its white text always has green under it. */
+body::before { content: ''; flex-shrink: 0; height: env(safe-area-inset-top); background: var(--turf); }
+#app { flex: 1; min-height: 0; width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; }
+.update { flex-shrink: 0; width: 100%; padding: 12px 16px; background: var(--yellow); font-weight: 800; font-size: 15px; }
 .loading { margin: auto; color: var(--grey); }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 .turf { background: repeating-linear-gradient(180deg, var(--turf) 0 48px, var(--turf2) 48px 96px); color: var(--paper); flex-shrink: 0; }
-.head { padding: calc(env(safe-area-inset-top) + 10px) 16px 14px; }
+.head { padding: 10px 16px 14px; }
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; min-height: 28px; }
 .link { font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
 .big { font-stretch: 62%; font-weight: 900; line-height: .95; text-transform: uppercase; }
@@ -98,7 +102,23 @@ tr.you td { font-weight: 800; }
 .fixture .vs { flex: 1; font-weight: 700; }
 .fixture .res { text-align: right; }
 .fixture small { display: block; font-size: 11px; color: var(--grey); }
-.plainhead { padding: calc(env(safe-area-inset-top) + 10px) 16px 8px; flex-shrink: 0; }
+.plainhead { padding: 4px 16px 8px; flex-shrink: 0; }
 .scroll.flush { padding: 0; }
 .pad { padding: 4px 10px; }
 .scroll .pitch { height: 300px; }
+
+/* Menu, records and rules */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn.small { min-height: 44px; font-size: 14px; font-stretch: 108%; border-color: var(--line); }
+.warn { font-size: 13px; font-weight: 700; padding: 12px 6px 0; }
+.page-title { font-size: 44px; }
+.empty-note { padding: 24px 6px; color: var(--grey); }
+.row .name small { display: block; font-size: 12px; font-weight: 500; color: var(--grey); }
+.words p { font-size: 15px; line-height: 1.45; padding-top: 10px; }
+.words h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--grey); padding-top: 22px; }
+.words .btn { width: 100%; margin-top: 14px; }
+.notice { font-size: 14px; font-weight: 700; }
+.notice:empty { display: none; }
+.copy { display: block; width: 100%; margin-top: 8px; font: 13px/1.4 Archivo, system-ui, sans-serif; border: 2px solid var(--line); border-radius: 6px; padding: 8px; user-select: text; -webkit-user-select: text; }
+header.plainhead .bar { min-height: 24px; color: var(--grey); }
+header.plainhead .bar .link { color: var(--ink); }

@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 26 Dec 2026 (milestone 2, prototype 2: Stuart's first feedback)
+Last updated: 26 Dec 2026 (milestone 3: version 1)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -13,8 +13,10 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | Milestone | Status |
 | --- | --- |
 | 1 – Data and engine | Done 26 Dec 2026: Stuart checked the ratings; 1954–1966 stays |
-| 2 – Playable prototype | Built 26 Dec 2026, waiting for Stuart to play it: https://claude.ai/artifact/1FHX7e74VbQZeBLWjBkWzi |
-| 3 – Version 1 release | Not started |
+| 2 – Playable prototype | Done 26 Dec 2026: Stuart played it and approved it |
+| 3 – Version 1 release | Built 26 Dec 2026. Done when installed on Stuart's iPhone and working with no signal |
+
+Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golden-generation/
 
 ## Files
 
@@ -31,7 +33,12 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | `js/calibrate.js`, `tools/calibrate.js` | `npm run calibrate`: balance figures. |
 | `js/rng.js` | Seeded random numbers, copied from Grassroots Manager. |
 | `index.html`, `css/game.css`, `js/app.js` | The game. |
-| `js/save.js` | The saved setup and run (version 1, `migrate()`). |
+| `js/save.js` | The saved setup, run and history (version 2, `migrate()`). |
+| `js/history.js` | Finished runs as compact records, and the records worked out from them. |
+| `js/share.js` | The Share message. |
+| `sw.js`, `manifest.json`, `icons/` | Offline copy, updates and home-screen install. |
+| `tools/build-icons.mjs` | `npm run icons`. |
+| `tools/playtest.mjs`, `tools/update-test.mjs`, `tools/serve.mjs` | Browser checks (`npm run playtest`, `npm run update-test`). |
 | `js/stats.js` | Figures for the end screen's Stats tab. |
 | `js/labels.js` | Short names, result titles, country colours. |
 | `fonts/` | Archivo (SIL Open Font License), bundled. |
@@ -47,9 +54,18 @@ Look C, "Tactics board". Home (setup) → squad just rolled → pitch and pick �
 - The end screen has Matches and Stats tabs. Assists come from their own random stream, so they never change a result.
 - The new run's seed comes from `crypto.getRandomValues`; everything after it follows from the seed.
 - The tournament is played in full at kick-off and stored in the save, then revealed match by match, so an engine update can't rewrite a run in progress.
-- Saved in `localStorage`. Version 1 may need IndexedDB for history.
-- Not in the prototype: history, records, rules, Share, service worker (milestone 3).
+- Saved in `localStorage`. A finished run is under 4 KB, so there is room for over a thousand. A run counts once it has kicked off, even if the player leaves before the last match.
+- Records, run history and past runs are worked out from the stored runs, never stored themselves.
 - Preview: publish `index.html`, `css/game.css`, `js/`, `data/squads.json` and `fonts/` as they are; no build step.
+
+## Releases
+
+1. Bump `APP_VERSION` in `js/app.js` and `VERSION` in `sw.js` together, and add any new file to `CORE`.
+2. `npm test`, `npm run playtest`, `npm run update-test`.
+3. Test branch and preview first; Stuart approves before `main`.
+4. Wait for GitHub to report the Pages deployment before telling Stuart to update.
+
+The web address is shared with Stuart's other apps, so the service worker only ever deletes caches starting `golden-generation-v`. Grassroots Manager and Qwixx Score delete every cache but their own when they update, so the game refills its offline copy (`repair` in `sw.js`) when next opened online.
 
 ## Data
 

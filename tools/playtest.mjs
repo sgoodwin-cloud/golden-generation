@@ -1,0 +1,95 @@
+// npm run playtest: full runs at iPhone size, then again with the network off.
+// Screenshots go to dist/playtest/.
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { serve } from './serve.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = new URL('..', import.meta.url).pathname;
+const out = `${root}dist/playtest/`;
+mkdirSync(out, { recursive: true });
+
+const server = await serve(root);
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 390, height: 763 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+const act = (name) => page.click(`[data-act="${name}"]:not([disabled])`);
+const shot = async (name) => {
+  await page.screenshot({ path: `${out}${name}.png` });
+  const spill = await page.evaluate(() => ({
+    page: document.documentElement.scrollHeight - innerHeight,
+    wide: [...document.querySelectorAll('#app *:not(svg):not(svg *):not(table *):not(textarea)')]
+      .filter((el) => el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.className).slice(0, 5),
+    button: [...document.querySelectorAll('.actions .btn')].some((b) => b.getBoundingClientRect().bottom > innerHeight),
+  }));
+  assert.deepEqual(spill, { page: 0, wide: [], button: false }, `layout on ${name}`);
+};
+
+async function fullRun(label) {
+  await act('start');
+  for (let n = 0; n < 11; n++) {
+    if (n === 0) await shot(`${label}-roll`);
+    await page.locator('.scroll .row:not([disabled])').first().click();
+    if (n === 6) await shot(`${label}-pick`);
+    await act('add');
+  }
+  await shot(`${label}-ready`);
+  await act('kickoff');
+  await shot(`${label}-match`);
+  await page.locator('[data-act="next"]').click();
+  await act('skip').catch(() => {});
+  await page.waitForSelector('.result-title');
+  await shot(`${label}-result`);
+}
+
+await page.goto(server.url);
+await page.waitForSelector('[data-act="start"]');
+await shot('home');
+await act('rules');
+await shot('rules');
+await act('checkupdate');
+await page.waitForSelector('text=You’re up to date');
+await act('back');
+await act('records');
+await shot('records-empty');
+await act('home');
+await fullRun('first');
+await page.locator('[data-tab="stats"]').click();
+await shot('stats');
+await page.evaluate(() => { navigator.share = async (x) => { window.shared = x.text; }; });
+await act('share');
+assert.match(await page.evaluate(() => window.shared), /My XI/);
+
+// Offline: the worker has everything, so a reload, a whole run and the records all work.
+await page.evaluate(() => navigator.serviceWorker.ready);
+await page.reload();
+await context.setOffline(true);
+await page.reload();
+await page.waitForSelector('[data-act="start"]');
+assert.equal(await page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('16px Archivo'))), true);
+await fullRun('offline');
+await act('home');
+await act('records');
+assert.equal(await page.locator('[data-act="open"]').count(), 2);
+await shot('records');
+await page.locator('[data-act="open"]').last().click();
+await shot('past');
+await page.locator('[data-tab="stats"]').click();
+await shot('past-stats');
+await act('records');
+
+// A cache cleared by another app on the same address is filled again.
+await context.setOffline(false);
+await page.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); });
+await page.reload();
+await page.waitForFunction(async () => (await (await caches.open('golden-generation-v1')).keys()).length >= 20);
+
+assert.deepEqual(errors, []);
+console.log('Play-through passed. Screenshots in dist/playtest/.');
+await browser.close();
+server.close();

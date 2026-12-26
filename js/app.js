@@ -7,7 +7,12 @@ import { newDraft, roll, reroll, pick, eligible, openSlots } from './draft.js';
 import { playTournament, opponentPool } from './tournament.js';
 import { loadSave, writeSave } from './save.js';
 import { runStats } from './stats.js';
+import { finishRun, matchesOf, records, goalsScored } from './history.js';
+import { shareText } from './share.js';
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
+
+// Bump together with VERSION in sw.js on every release.
+const APP_VERSION = '1';
 
 const app = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -20,13 +25,18 @@ let screen = 'home';
 let selected = null; // player id chosen but not yet added
 let confirmNew = false;
 let tab = 'team'; // which half of the end screen is showing
+let viewing = 0; // which past run is open
+let backTo = 'home'; // where the rules screen returns to
+let notice = ''; // one line of feedback under a button
+let copyText = ''; // shown to copy by hand when the phone won't share
 let ticking = 0; // animation frame of a roll or a match
 let shownScreen = '';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const run = () => save.run;
 const hidden = () => run().mode === 'memory' && run().draft.picks.length < 11;
-const keep = () => writeSave(storage, save);
+let saveFailed = false;
+const keep = () => { saveFailed = !writeSave(storage, save); };
 
 const button = (act, label, cls = '', extra = '') =>
   `<button type="button" class="btn ${cls}" data-act="${act}" ${extra}>${label}</button>`;
@@ -87,11 +97,13 @@ const SCREENS = {
         <section class="choose"><h2>Style</h2><div class="chips three">${Object.keys(STYLES).map((k) => chip('style', k, cap(k))).join('')}</div></section>
         <section class="choose"><h2>Mode</h2><div class="chips two">${chip('mode', 'classic', 'Classic')}${chip('mode', 'memory', 'From memory')}</div>
           <p class="hint">${s.mode === 'classic' ? 'Every rating is on show.' : 'Ratings stay hidden until your XI is picked.'}</p></section>
-        ${CREDIT}<p class="credit">Prototype 2</p>
+        ${saveFailed ? '<p class="warn">This phone isn’t saving. Check that private browsing is off.</p>' : ''}
+        ${CREDIT}<p class="credit">Version ${APP_VERSION}</p>
       </div>
       <div class="actions">
         ${going ? button('resume', `Carry on (${run().draft.picks.length === 11 ? 'tournament' : `pick ${run().draft.picks.length + 1} of 11`})`, 'go') : ''}
-        ${button('start', going ? (confirmNew ? 'Tap again to bin that run' : 'New draft') : 'Start draft', going ? '' : 'go')}
+        ${button('start', going ? (confirmNew ? (run().result ? 'Tap again to end that run' : 'Tap again to bin that run') : 'New draft') : 'Start draft', going ? '' : 'go')}
+        <div class="pair">${button('records', 'Records', 'small')}${button('rules', 'How to play', 'small')}</div>
       </div>`;
   },
 
@@ -165,21 +177,84 @@ const SCREENS = {
 
   result() {
     const r = run();
-    const res = r.result;
-    const d = r.draft;
-    const goals = res.matches.reduce((sum, m) => sum + m.score[0], 0);
-    const top = scorers(res.matches)[0];
-    const fixtures = res.matches.map((m) => `<div class="fixture"><span class="stage">${m.stage}</span><span class="vs">${esc(m.opponent)}</span><span class="res wide">${m.score[0]}–${m.score[1]}${m.pens ? `<small>${m.pens[0]}–${m.pens[1]} pens</small>` : m.extraTime ? '<small>after extra time</small>' : ''}</span></div>`);
-    const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-    const shootouts = res.matches.filter((m) => m.pens && m.winner === 0).length;
-    return `<header class="plainhead"><h1 class="big result-title">${resultTitle(res)}</h1>
-        <p class="summary">${count(res.wins, 'win', 'wins')}, ${shootouts ? `${count(shootouts, 'shoot-out win', 'shoot-out wins')}, ` : ''}${goals} scored, ${res.conceded} let in.${top ? ` Top scorer ${esc(shortName(top.name))}, ${top.goals}.` : ''}</p></header>
-      <div class="tabs">${['team', 'stats'].map((t) => `<button type="button" class="chip${tab === t ? ' on' : ''}" data-act="tab" data-tab="${t}" aria-pressed="${tab === t}">${t === 'team' ? 'Matches' : 'Stats'}</button>`).join('')}</div>
-      <div class="scroll flush">${tab === 'team' ? `<div class="turf board">${pitch(d.formation, d.picks)}</div>
-        <div class="pad">${fixtures.join('')}${CREDIT}</div>` : `<div class="pad">${statsPanel(res, d)}${CREDIT}</div>`}</div>
-      <div class="actions two">${button('again', 'Play again', 'go')}${button('home', 'Change setup')}</div>`;
+    return endScreen(r.result, r.draft, `
+      <div class="actions two">${button('share', 'Share', '', 'data-of="live"')}${button('again', 'Play again', 'go')}</div>`, 'Menu', 'home');
+  },
+
+  past() {
+    const r = save.history[viewing];
+    const d = { picks: r.xi, formation: r.formation, style: r.style };
+    return endScreen({ ...r, matches: matchesOf(r) }, d, `
+      <div class="actions">${button('share', 'Share', 'go', 'data-of="past"')}</div>`, 'Records', 'records', `${date(r.at)} · ${r.formation}, ${r.style}`);
+  },
+
+  records() {
+    const h = save.history;
+    const x = records(h);
+    const top = `<header class="turf head"><div class="bar"><button type="button" class="link" data-act="home">Menu</button></div><h1 class="big page-title">Records</h1></header>`;
+    if (!x.runs) {
+      return `${top}<div class="scroll"><p class="empty-note">Nothing yet. Finish a run and it shows up here.</p></div>
+        <div class="actions">${button('home', 'Back to the menu', 'go')}</div>`;
+    }
+    const facts = [
+      ['Runs finished', x.runs], ['World Cups won', x.cups], ['Perfect runs', x.perfect],
+      ['Best finish', resultTitle(x.best)], ['Most goals in a run', goalsScored(x.mostGoals)],
+      ['Biggest win', x.biggestWin ? `${x.biggestWin.score[0]}–${x.biggestWin.score[1]} v ${esc(x.biggestWin.opponent)}` : '–'],
+    ];
+    const scorerRows = x.scorers.slice(0, 20).map((p) => `<tr><td>${esc(p.name)}</td><td>${p.goals}</td><td>${p.assists}</td><td>${p.runs}</td></tr>`);
+    const runs = h.map((r, i) => `<button type="button" class="row" data-act="open" data-i="${i}">
+      <span class="name">${resultTitle(r)}<small>${date(r.at)} · ${r.formation}, ${r.style}${r.mode === 'memory' ? ', from memory' : ''}</small></span>
+      <span class="note">${goalsScored(r)} scored, ${r.conceded} let in</span></button>`).reverse();
+    return `${top}<div class="scroll"><div class="pad">
+        <table>${facts.map(([k, v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('')}</table>
+        ${x.scorers.length ? `<table><tr><th>All-time scorers</th><th>Goals</th><th>Assists</th><th>Runs</th></tr>${scorerRows.join('')}</table>` : ''}
+      </div>
+      <h2 class="group">Every run</h2>${runs.join('')}${CREDIT}</div>`;
+  },
+
+  rules() {
+    const shown = copyText ? `<textarea class="copy" readonly rows="8">${esc(copyText)}</textarea>` : '';
+    return `<header class="turf head"><div class="bar"><button type="button" class="link" data-act="back">Back</button></div><h1 class="big page-title">How to play</h1></header>
+      <div class="scroll"><div class="pad words">
+        <p>Each roll gives you a real squad from a men’s World Cup between 1954 and 2022. Take one player for an empty place in your formation, then roll again, until you have eleven. You can’t pick the same footballer twice.</p>
+        <p>You get three extra rolls per run for squads you don’t fancy.</p>
+        <p>Your XI then plays three group matches. The top two go through to the last 16, quarter-final, semi-final and final. A level knockout match goes to extra time, then penalties.</p>
+        <p><b>The target is a perfect run:</b> seven wins without letting in a goal. A shoot-out win doesn’t count.</p>
+        <h2>Ratings, style and mode</h2>
+        <p>A rating is for one player at one World Cup, so the same footballer can be rated very differently four years apart. We work them out from starts, goals, awards and how far the team got, then correct some by hand.</p>
+        <p>Attacking style scores more and lets in more; defensive does the opposite. <b>Classic</b> shows every rating. <b>From memory</b> hides them until your XI is picked.</p>
+        <h2>Put it on your home screen</h2>
+        <p><b>iPhone:</b> open the game in Safari, tap Share, then Add to Home Screen.</p>
+        <p><b>Android:</b> open it in Chrome, tap the three dots, then Add to Home screen or Install app.</p>
+        <p>Once it has opened from the home screen it works with no signal. The home screen copy keeps its own records, so add it before you start playing.</p>
+        ${button('share', 'Share the game', '', 'data-of="game"')}
+        ${button('checkupdate', 'Check for update')}
+        <p class="notice" role="status">${notice}</p>${shown}
+        <h2>About</h2>
+        <p>Version ${APP_VERSION}. Golden Generation is a fan-made game. It has no link with FIFA, any football association or any player.</p>
+        <p>Typeface: Archivo, under the SIL Open Font License.</p>
+      </div>${CREDIT}</div>`;
   },
 };
+
+const date = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** The end of a run, whether it has just finished or is being looked back at. */
+function endScreen(res, d, actions, backLabel, backAct, when = '') {
+  const goals = res.matches.reduce((sum, m) => sum + m.score[0], 0);
+  const top = scorers(res.matches)[0];
+  const fixtures = res.matches.map((m) => `<div class="fixture"><span class="stage">${m.stage}</span><span class="vs">${esc(m.opponent)}</span><span class="res wide">${m.score[0]}–${m.score[1]}${m.pens ? `<small>${m.pens[0]}–${m.pens[1]} pens</small>` : m.extraTime ? '<small>after extra time</small>' : ''}</span></div>`);
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const shootouts = res.matches.filter((m) => m.pens && m.winner === 0).length;
+  return `<header class="plainhead"><div class="bar"><button type="button" class="link" data-act="${backAct}">${backLabel}</button><span>${when}</span></div>
+      <h1 class="big result-title">${resultTitle(res)}</h1>
+      <p class="summary">${count(res.wins, 'win', 'wins')}, ${shootouts ? `${count(shootouts, 'shoot-out win', 'shoot-out wins')}, ` : ''}${goals} scored, ${res.conceded} let in.${top ? ` Top scorer ${esc(shortName(top.name))}, ${top.goals}.` : ''}</p>
+      <p class="notice" role="status">${notice}</p></header>
+    <div class="tabs">${['team', 'stats'].map((t) => `<button type="button" class="chip${tab === t ? ' on' : ''}" data-act="tab" data-tab="${t}" aria-pressed="${tab === t}">${t === 'team' ? 'Matches' : 'Stats'}</button>`).join('')}</div>
+    <div class="scroll flush">${copyText ? `<textarea class="copy" readonly rows="8">${esc(copyText)}</textarea>` : ''}${tab === 'team' ? `<div class="turf board">${pitch(d.formation, d.picks)}</div>
+      <div class="pad">${fixtures.join('')}${CREDIT}</div>` : `<div class="pad">${statsPanel(res, d)}${CREDIT}</div>`}</div>
+    ${actions}`;
+}
 
 function statsPanel(res, d) {
   const s = runStats(res.matches, d.picks);
@@ -262,6 +337,9 @@ function resume() {
 }
 
 function startDraft() {
+  // A tournament already played counts, even if it wasn't watched to the end.
+  finishRun(save);
+  tab = 'team';
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const { formation, style, mode } = save.setup;
   save.run = { seed, mode, draft: roll(newDraft(formation, style, seed), squads), result: null, match: 0, done: false };
@@ -321,6 +399,8 @@ function groupTable(res) {
     <p class="hint">Top two go through${res.out === 'Group' ? '. You’re out.' : '.'}</p>`;
 }
 
+function clearNotes() { notice = ''; copyText = ''; }
+
 const ACTIONS = {
   set({ key, value }) { save.setup[key] = value; keep(); render(); },
   start() {
@@ -330,7 +410,29 @@ const ACTIONS = {
   },
   resume,
   tab(data) { tab = data.tab; render(); app.querySelector('.scroll').scrollTop = 0; },
-  home() { confirmNew = false; selected = null; go('home'); },
+  home() { confirmNew = false; selected = null; clearNotes(); go('home'); },
+  records() { clearNotes(); go('records'); },
+  open({ i }) { viewing = Number(i); tab = 'team'; clearNotes(); go('past'); },
+  rules() { backTo = screen; clearNotes(); go('rules'); },
+  back() { clearNotes(); go(backTo); },
+  async share({ of }) {
+    const r = of === 'live' ? { ...run().result, xi: run().draft.picks, formation: run().draft.formation, style: run().draft.style }
+      : of === 'past' ? { ...save.history[viewing], matches: matchesOf(save.history[viewing]) }
+        : null;
+    const text = shareText(r);
+    clearNotes();
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+      await navigator.clipboard.writeText(text);
+      notice = 'Copied. Paste it into a message.';
+    } catch (err) {
+      if (err?.name === 'AbortError') return; // closed the share sheet
+      notice = 'Press and hold to copy this:';
+      copyText = text;
+    }
+    render();
+  },
+  checkupdate() { checkForUpdate(); },
   choose({ id }) {
     selected = Number(id);
     go('pick');
@@ -373,7 +475,7 @@ const ACTIONS = {
     go('match');
     kickMatch();
   },
-  skip() { tab = 'team'; finishNow = null; run().done = true; keep(); go('result'); },
+  skip() { tab = 'team'; finishNow = null; clearNotes(); finishRun(save); keep(); go('result'); },
   again() {
     Object.assign(save.setup, { formation: run().draft.formation, style: run().draft.style, mode: run().mode });
     startDraft();
@@ -387,3 +489,59 @@ app.addEventListener('click', (e) => {
 });
 
 render();
+
+// ---------- Offline support and updates (pattern from Grassroots Manager and Qwixx Score) ----------
+
+let registration = null;
+const updateBar = document.getElementById('update');
+
+function offerUpdate(worker) {
+  updateBar.hidden = false;
+  document.body.classList.add('has-update');
+  updateBar.onclick = () => worker.postMessage('skipWaiting');
+}
+
+async function startServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  // Only reload on a change of worker if one was already running, never on a first install.
+  const hadController = !!navigator.serviceWorker.controller;
+  registration = await navigator.serviceWorker.register('sw.js');
+  // Catch an update whatever stage it's at: already waiting, mid-download, or found later.
+  const track = (worker) => {
+    if (!worker) return;
+    const check = () => { if (worker.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(worker); };
+    worker.addEventListener('statechange', check);
+    check();
+  };
+  track(registration.waiting);
+  track(registration.installing);
+  registration.addEventListener('updatefound', () => track(registration.installing));
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloading) { reloading = true; location.reload(); }
+  });
+  const look = () => registration.update().catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
+  look();
+  // Put back anything missing from the offline copy.
+  navigator.serviceWorker.ready.then((ready) => ready.active?.postMessage('repair'));
+}
+
+/** Ask the server which version is out, past its own caching. */
+async function checkForUpdate() {
+  const say = (text) => { notice = text; if (screen === 'rules') render(); };
+  say('Checking…');
+  try {
+    const text = await (await fetch(`sw.js?check=${Date.now()}`, { cache: 'no-store' })).text();
+    const latest = Number(text.match(/golden-generation-v(\d+)/)[1]);
+    if (latest <= Number(APP_VERSION)) return say(`You’re up to date (version ${APP_VERSION}).`);
+    await registration?.update();
+    say(`Version ${latest} is out. An “Update ready” bar appears at the top once it has downloaded; try again in a few minutes if it doesn’t.`);
+  } catch {
+    say('Couldn’t check. Are you online?');
+  }
+}
+
+startServiceWorker().catch(() => {});
+// Ask the phone not to clear the records if it runs short of space.
+navigator.storage?.persist?.().catch(() => {});
