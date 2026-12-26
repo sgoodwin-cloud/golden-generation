@@ -13,7 +13,12 @@ const body = page.match(/<body>([\s\S]*)<script type="module"/)[1];
 const head = [...page.matchAll(/<title>.*<\/title>|<meta name="claude:[^>]*>/g)].map((m) => m[0]).join('\n');
 const data = JSON.stringify(JSON.parse(read('data/squads.json'))).replace(/</g, '\\u003c');
 
-const html = `${head}
+const html = `<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${head}
+<meta name="claude:search" content="A browser for World Cup squads from 1954 to 2022 with player ratings from 50 to 99. Filter the top rated, open a squad or search for a player.">
 <style>${read('css/browse.css')}</style>
 ${body}
 <script>globalThis.SQUAD_DATA = ${data};</script>

@@ -6,7 +6,7 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 
 - Design doc (rules, scope, build rules, decisions log): https://claude.ai/artifact/7mbkgRfhFMWoBCDELEQyNi
 - Playbook: https://claude.ai/artifact/QLZmKS823gih7q4q2w27Zz
-- Squad browser (private artifact; `npm run build:browse`, publish `dist/browse.html` to the same one): BROWSER_URL
+- Squad browser (private artifact; `npm run build:browse`, publish `dist/browse.html` to the same one): https://claude.ai/artifact/9azu2jjE8WxmY2j4xbX975
 
 ## Status
 
