@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 26 Dec 2026 (milestone 1)
+Last updated: 26 Dec 2026 (milestone 2, prototype)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -13,7 +13,7 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | Milestone | Status |
 | --- | --- |
 | 1 – Data and engine | Done 26 Dec 2026: Stuart checked the ratings; 1954–1966 stays |
-| 2 – Playable prototype | Not started (look is being designed separately) |
+| 2 – Playable prototype | Built 26 Dec 2026, waiting for Stuart to play it: https://claude.ai/artifact/1FHX7e74VbQZeBLWjBkWzi |
 | 3 – Version 1 release | Not started |
 
 ## Files
@@ -30,9 +30,23 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | `js/draft.js` | Roll, reroll, pick. State is plain data, so it can be saved. |
 | `js/calibrate.js`, `tools/calibrate.js` | `npm run calibrate`: balance figures. |
 | `js/rng.js` | Seeded random numbers, copied from Grassroots Manager. |
-| `index.html`, `css/browse.css`, `js/browse.js` | The plain squad browser. |
+| `index.html`, `css/game.css`, `js/app.js` | The game. |
+| `js/save.js` | The saved setup and run (version 1, `migrate()`). |
+| `js/labels.js` | Short names, result titles, country colours. |
+| `fonts/` | Archivo (SIL Open Font License), bundled. |
+| `browse.html`, `css/browse.css`, `js/browse.js` | The plain squad browser. |
 | `tools/build-browse.js` | The browser and data as one page. |
 | `test/` | `npm test`, no dependencies. |
+
+## The game screens
+
+Look C, "Tactics board". Home (setup) → squad just rolled → pitch and pick → ... → your XI → each match → result.
+
+- The new run's seed comes from `crypto.getRandomValues`; everything after it follows from the seed.
+- The tournament is played in full at kick-off and stored in the save, then revealed match by match, so an engine update can't rewrite a run in progress.
+- Saved in `localStorage`. Version 1 may need IndexedDB for history.
+- Not in the prototype: history, records, rules, Share, service worker (milestone 3).
+- Preview: publish `index.html`, `css/game.css`, `js/`, `data/squads.json` and `fonts/` as they are; no build step.
 
 ## Data
 

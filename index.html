@@ -2,40 +2,14 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<title>Golden Generation</title>
+<meta name="claude:search" content="A football draft game: roll a country and a World Cup, pick one player, build an XI, then try to win all seven matches without conceding. Looks like a tactics board.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="claude:viewport-fit-sides" content="cover">
-<title>Golden Generation squads</title>
-<link rel="stylesheet" href="css/browse.css">
+<meta name="theme-color" content="#1D6A45">
+<link rel="stylesheet" href="css/game.css">
 </head>
 <body>
-<main>
-<h1>Golden Generation</h1>
-<p class="sub">Squad browser for checking ratings. Not the game.</p>
-<nav>
-  <button type="button" data-view="top" class="on">Top rated</button>
-  <button type="button" data-view="squad">Squads</button>
-  <button type="button" data-view="find">Find player</button>
-</nav>
-<div id="controls">
-  <div data-for="top" class="row">
-    <label>World Cups<select id="when"></select></label>
-    <label>Position<select id="pos"></select></label>
-  </div>
-  <div data-for="squad" class="row" hidden>
-    <label>World Cup<select id="year"></select></label>
-    <label>Country<select id="team"></select></label>
-  </div>
-  <div data-for="find" class="row" hidden>
-    <label>Name<input id="name" type="search" placeholder="e.g. Moore" autocomplete="off"></label>
-  </div>
-</div>
-<p id="note" class="note"></p>
-<ul id="list"></ul>
-<footer>
-Data: <a href="https://www.github.com/jfjelstul/worldcup">Fjelstul World Cup Database</a>, © 2023 Joshua C. Fjelstul, Ph.D.,
-<a href="https://creativecommons.org/licenses/by-sa/4.0/legalcode">CC BY-SA 4.0</a>. Adapted: men's squads 1954–2022, ratings added, some positions corrected. Shared under the same licence.
-</footer>
-</main>
-<script type="module" src="js/browse.js"></script>
+<div id="app"><p class="loading">Loading squads…</p></div>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ const root = new URL('..', import.meta.url).pathname;
 const read = (file) => readFileSync(`${root}${file}`, 'utf8');
 const inline = (file) => read(file).replace(/^import .*$/gm, '').replace(/^export /gm, '');
 
-const page = read('index.html');
+const page = read('browse.html');
 const body = page.match(/<body>([\s\S]*)<script type="module"/)[1];
 const head = [...page.matchAll(/<title>.*<\/title>|<meta name="claude:[^>]*>/g)].map((m) => m[0]).join('\n');
 const data = JSON.stringify(JSON.parse(read('data/squads.json'))).replace(/</g, '\\u003c');

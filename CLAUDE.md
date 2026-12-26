@@ -7,7 +7,7 @@ Before each feature or milestone, check the App Development Best Practice playbo
 ## Rules for this repo
 
 - All randomness goes through `js/rng.js`. Never call `Math.random()` in `js/`.
-- Engine files in `js/` have no screen code so they run in Node. Screen code for the squad browser is `js/browse.js` only.
+- Engine files in `js/` have no screen code so they run in Node. Screen code is `js/app.js` (the game, `index.html`) and `js/browse.js` (the squad browser, `browse.html`) only.
 - `data/squads.json` is built, never edited: change `js/ratings.js` or `data/overrides.json`, then `npm run data`. It is CC BY-SA 4.0 (`data/LICENSE.md`), and any screen showing the data credits Joshua C. Fjelstul, links the database and licence, and says what changed.
 - No official tournament logos, team badges or player photos.
 - Run `npm test` before every commit. If an engine or rating change moves the balance, retune (`npm run calibrate`) rather than loosening the tests.

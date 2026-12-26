@@ -59,6 +59,20 @@ export function headline(s) {
   };
 }
 
+/** headline() for a part-filled team: an empty line counts as the average so far. */
+export function partialHeadline(picks, formation, style) {
+  if (!picks.length) return null;
+  const average = { rating: mean(picks.map((p) => p.rating)) };
+  const xi = POSITIONS.flatMap((pos) => {
+    const have = picks.filter((p) => p.pos === pos);
+    const fill = have.length ? mean(have.map((p) => effective(p.rating))) : null;
+    return Array.from({ length: FORMATIONS[formation][pos] }, (_, i) =>
+      have[i] || { pos, rating: fill === null ? average.rating : unEffective(fill) });
+  });
+  return headline(strength(xi, formation, style));
+}
+const unEffective = (e) => (e >= STRENGTH.knee ? e : STRENGTH.knee - (STRENGTH.knee - e) / STRENGTH.slope);
+
 /** A squad's best eleven for a formation, or null if it can't fill it. */
 export function bestXI(squad, formation = '4-4-2') {
   const xi = [];
