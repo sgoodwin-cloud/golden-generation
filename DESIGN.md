@@ -12,7 +12,7 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 
 | Milestone | Status |
 | --- | --- |
-| 1 – Data and engine | Built; waiting for Stuart to check the top-rated players and decide on 1954–1966 |
+| 1 – Data and engine | Built; 1954–1966 stays (Stuart, 26 Dec); waiting for Stuart to check the top-rated players |
 | 2 – Playable prototype | Not started (look is being designed separately) |
 | 3 – Version 1 release | Not started |
 
