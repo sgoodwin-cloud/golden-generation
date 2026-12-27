@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 27 Dec 2026 (version 3: player tables in Records)
+Last updated: 27 Dec 2026 (version 4 on a test branch: squad ratings in Records)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -14,7 +14,7 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | --- | --- |
 | 1 – Data and engine | Done 26 Dec 2026: Stuart checked the ratings; 1954–1966 stays |
 | 2 – Playable prototype | Done 26 Dec 2026: Stuart played it and approved it |
-| 3 – Version 1 release | Built 26 Dec 2026. Done when installed on Stuart's iPhone and working with no signal |
+| 3 – Version 1 release | Done 27 Dec 2026: a full run in airplane mode on Stuart's iPhone |
 
 Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golden-generation/
 
@@ -57,6 +57,7 @@ Look C, "Tactics board". Home (setup) → squad just rolled → pitch and pick �
 - Saved in `localStorage`. A finished run is under 4 KB, so there is room for over a thousand. A run counts once it has kicked off, even if the player leaves before the last match.
 - Records, run history and past runs are worked out from the stored runs, never stored themselves.
 - Records has player tables for goals, assists and most picked (times in a kicked-off XI), top 20 each, level players sharing a rank, and lists the last 20 runs. The limits are on screen only: every run is kept and counted.
+- A squad rating is the plain average of the XI's eleven ratings, shown to one decimal. Records has the average over all runs, after winning the World Cup and after not, and the highest and lowest rated XI (each opens its run; level XIs keep the earlier one). Each run in the list and its Stats tab show it too. It is worked out from stored runs, so runs played before version 4 count.
 - Preview: publish `index.html`, `css/game.css`, `js/`, `data/squads.json` and `fonts/` as they are; no build step.
 
 ## Releases

@@ -7,12 +7,12 @@ import { newDraft, roll, reroll, pick, eligible, openSlots } from './draft.js';
 import { playTournament, opponentPool } from './tournament.js';
 import { loadSave, writeSave } from './save.js';
 import { runStats } from './stats.js';
-import { finishRun, matchesOf, records, ranking, goalsScored } from './history.js';
+import { finishRun, matchesOf, records, ranking, goalsScored, squadRating } from './history.js';
 import { shareText } from './share.js';
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
 
 // Bump together with VERSION in sw.js on every release.
-const APP_VERSION = '3';
+const APP_VERSION = '4';
 
 const app = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -204,10 +204,11 @@ const SCREENS = {
     ];
     const runs = h.map((r, i) => `<button type="button" class="row" data-act="open" data-i="${i}">
       <span class="name">${resultTitle(r)}<small>${date(r.at)} · ${r.formation}, ${r.style}${r.mode === 'memory' ? ', from memory' : ''}</small></span>
-      <span class="note">${goalsScored(r)} scored, ${r.conceded} let in</span></button>`).slice(-RUNS_SHOWN).reverse();
+      <span class="note">${goalsScored(r)} scored, ${r.conceded} let in</span><span class="rating">${rated(squadRating(r.xi))}</span></button>`).slice(-RUNS_SHOWN).reverse();
     return `${top}<div class="scroll"><div class="pad">
         <table>${facts.map(([k, v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('')}</table>
       </div>
+      <h2 class="group">Squad ratings</h2>${ratingPanel(h, x.rating)}
       <h2 class="group">Players, all runs</h2>${playerTable(x.players)}
       <h2 class="group">${h.length > RUNS_SHOWN ? `Last ${RUNS_SHOWN} runs` : 'Every run'}</h2>${runs.join('')}${CREDIT}</div>`;
   },
@@ -238,6 +239,17 @@ const SCREENS = {
 };
 
 const date = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const rated = (v) => (v === null ? '–' : v.toFixed(1));
+
+/** Average XI ratings, and the strongest and weakest drafted, which open their runs. */
+function ratingPanel(history, s) {
+  const facts = [['Average XI', s.average], ['Average when you win the World Cup', s.winners], ['Average when you don’t', s.others]];
+  const squad = (label, r) => `<button type="button" class="row" data-act="open" data-i="${history.indexOf(r)}">
+    <span class="name">${label}<small>${resultTitle(r)} · ${date(r.at)}</small></span><span class="rating">${rated(squadRating(r.xi))}</span></button>`;
+  return `<div class="pad"><table>${facts.map(([k, v]) => `<tr><td>${k}</td><td><b>${rated(v)}</b></td></tr>`).join('')}</table></div>
+    ${squad('Highest rated XI', s.highest)}${squad('Lowest rated XI', s.lowest)}`;
+}
 
 const RUNS_SHOWN = 20;
 const RANKINGS = { goals: 'Goals', assists: 'Assists', runs: 'Most picked' };
@@ -277,7 +289,7 @@ function statsPanel(res, d) {
   const goal = (g) => (g ? `${g.minute}’, ${esc(shortName(g.name))}` : null);
   const win = s.biggestWin;
   const facts = [
-    ['Matches played', s.played], ['Goals scored', s.scored], ['Goals let in', s.conceded],
+    ['Squad rating', rated(squadRating(d.picks))], ['Matches played', s.played], ['Goals scored', s.scored], ['Goals let in', s.conceded],
     ['Clean sheets', s.cleanSheets], ['Shots', s.shots], ['Shots on target', s.onTarget],
     ['Shots that went in', s.conversion === null ? null : `${s.conversion}%`],
     ['Average possession', s.possession === null ? null : `${s.possession}%`],

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { emptySave, loadSave, writeSave, SAVE_KEY } from '../js/save.js';
-import { finishRun, matchesOf, records, ranking, goalsScored } from '../js/history.js';
+import { finishRun, matchesOf, records, ranking, goalsScored, squadRating } from '../js/history.js';
 import { runStats } from '../js/stats.js';
 import { shareText, APP_URL } from '../js/share.js';
 import { draftXI } from '../js/calibrate.js';
@@ -72,6 +72,19 @@ test('records are worked out from every run', () => {
     assert.ok(top.every((p, i) => !i || top[i - 1][by] >= p[by]));
   }
   assert.equal(records([]).best, null);
+});
+
+test('squad ratings: average, highest, lowest and what wins the cup', () => {
+  const run = (rating, champions) => ({ xi: Array.from({ length: 11 }, (_, id) => ({ id, name: `${id}`, rating })), matches: [], champions });
+  const history = [run(80, false), run(90, true), run(70, false), run(86, true), run(90, false)];
+  const s = records(history).rating;
+  assert.equal(s.average, 83.2);
+  assert.equal(s.winners, 88);
+  assert.equal(s.others, 80);
+  assert.equal(s.highest, history[1], 'level squads: the earlier one keeps the spot');
+  assert.equal(s.lowest, history[2]);
+  assert.equal(records([run(80, false)]).rating.winners, null);
+  assert.equal(squadRating([{ rating: 80 }, { rating: 85 }]), 82.5);
 });
 
 test('level players share a rank, and anyone on nothing is left out', () => {

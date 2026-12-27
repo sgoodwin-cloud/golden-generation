@@ -61,6 +61,25 @@ export const finishRank = (r) => (r.perfect ? 6 : r.champions ? 5 : REACHED[r.ou
 
 export const goalsScored = (r) => r.matches.reduce((total, m) => total + m.score[0], 0);
 
+const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
+
+/** The average rating of the XI drafted. */
+export const squadRating = (xi) => mean(xi.map((p) => p.rating));
+
+/** Squad ratings over every finished run. Level squads: the earlier run keeps the spot. */
+function ratingRecords(history) {
+  let highest = null;
+  let lowest = null;
+  const all = history.map((r) => {
+    const rating = squadRating(r.xi);
+    if (!highest || rating > squadRating(highest.xi)) highest = r;
+    if (!lowest || rating < squadRating(lowest.xi)) lowest = r;
+    return rating;
+  });
+  const of = (won) => mean(all.filter((_, i) => history[i].champions === won));
+  return { average: mean(all), highest, lowest, winners: of(true), others: of(false) };
+}
+
 /** Personal records over every finished run. */
 export function records(history) {
   const players = new Map();
@@ -97,6 +116,7 @@ export function records(history) {
     best,
     mostGoals,
     biggestWin,
+    rating: ratingRecords(history),
     players: [...players.values()],
   };
 }
