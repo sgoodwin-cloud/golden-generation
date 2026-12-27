@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 27 Dec 2026 (version 6: Achievements page, awaiting Stuart's OK)
+Last updated: 27 Dec 2026 (version 6: Achievements page, live)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
