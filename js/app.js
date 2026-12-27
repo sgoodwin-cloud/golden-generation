@@ -12,7 +12,7 @@ import { shareText } from './share.js';
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
 
 // Bump together with VERSION in sw.js on every release.
-const APP_VERSION = '1';
+const APP_VERSION = '2';
 
 const app = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();

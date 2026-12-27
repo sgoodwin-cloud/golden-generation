@@ -80,3 +80,24 @@ test('engine code never calls Math.random', () => {
   }
   assert.ok(TUNING.shotBase > 0);
 });
+
+test('a shoot-out is 50/50 even between very unequal teams, and each score goes both ways', () => {
+  const weak = side('A', 'a');
+  const strong = { ...side('B', 'b'), strength: { gk: 99, def: 99, mid: 75, att: 75 } };
+  weak.strength = { gk: 60, def: 75, mid: 75, att: 75 };
+  let n = 0;
+  let wins = 0;
+  const scores = {};
+  for (let i = 0; n < 20000; i++) {
+    const m = playMatch([weak, strong], i, { knockout: true });
+    if (!m.pens) continue;
+    n++;
+    wins += m.winner === 0;
+    scores[m.pens.join('-')] = (scores[m.pens.join('-')] || 0) + 1;
+  }
+  assert.ok(Math.abs(wins / n - 0.5) < 0.015, `won ${wins / n}`);
+  for (const score of ['5-4', '5-3', '4-3', '4-2']) {
+    const mirror = score.split('-').reverse().join('-');
+    assert.ok(Math.abs(scores[score] - scores[mirror]) / n < 0.01, `${score} ${scores[score]} v ${scores[mirror]}`);
+  }
+});

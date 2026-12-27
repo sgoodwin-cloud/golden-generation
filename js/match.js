@@ -15,8 +15,7 @@ export const TUNING = {
   onTargetK: 0.017,
   goalBase: 0.24, // chance an on-target shot beats the keeper, even teams
   goalK: 0.04,
-  penaltyBase: 0.76,
-  penaltyK: 0.004,
+  penalty: 0.76, // chance any spot kick goes in
 };
 
 const SCORER_WEIGHT = { GK: 0, DF: 0.3, MF: 1, FW: 3 };
@@ -55,26 +54,23 @@ function play(teams, from, to, { rng, credit, helper }, { score, goals, stats })
   }
 }
 
-// Best takers first, keeper last. Five kicks each, then sudden death.
-function shootout(teams, rng) {
-  const takers = teams.map((t) =>
-    t.xi.slice().sort((x, y) => scorerWeight(y) - scorerWeight(x) || y.rating - x.rating));
+// A shoot-out is an even contest, whoever the teams are. A coin toss decides who
+// kicks first, five kicks each, then sudden death. Scores are [teams[0], teams[1]].
+function shootout(rng) {
   const pens = [0, 0];
-  const kick = (side, i) => {
-    const taker = takers[side][i % takers[side].length];
-    const p = chance(TUNING.penaltyBase, TUNING.penaltyK, taker.rating - teams[1 - side].strength.gk, 0.5, 0.92);
-    if (rng.next() < p) pens[side]++;
-  };
+  const left = [5, 5];
+  const first = rng.chance(0.5) ? 0 : 1;
+  const kick = (side) => { if (rng.chance(TUNING.penalty)) pens[side]++; };
   for (let i = 0; i < 5; i++) {
-    for (const side of [0, 1]) {
-      kick(side, i);
-      const left = [5 - i - 1, 5 - i - (side === 1 ? 1 : 0)];
+    for (const side of [first, 1 - first]) {
+      kick(side);
+      left[side]--;
       if (pens[0] > pens[1] + left[1] || pens[1] > pens[0] + left[0]) return pens;
     }
   }
-  for (let i = 5; pens[0] === pens[1]; i++) {
-    kick(0, i);
-    kick(1, i);
+  while (pens[0] === pens[1]) {
+    kick(first);
+    kick(1 - first);
   }
   return pens;
 }
@@ -95,7 +91,7 @@ export function playMatch(teams, seed, { knockout = false } = {}) {
   if (knockout && score[0] === score[1]) {
     extraTime = true;
     play(teams, 91, 120, streams, { score, goals, stats });
-    if (score[0] === score[1]) pens = shootout(teams, rng);
+    if (score[0] === score[1]) pens = shootout(rng);
   }
   const winner = score[0] !== score[1] ? (score[0] > score[1] ? 0 : 1)
     : pens ? (pens[0] > pens[1] ? 0 : 1) : null;

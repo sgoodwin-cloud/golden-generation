@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 26 Dec 2026 (milestone 3: version 1)
+Last updated: 27 Dec 2026 (version 2: fair shoot-outs, not yet on `main`)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -82,7 +82,7 @@ The web address is shared with Stuart's other apps, so the service worker only e
 
 ## Matches
 
-Adapted from Grassroots Manager. Four strengths (keeper, defence, midfield, attack); each minute midfield decides the ball, then shot, on target, goal. One random stream decides the score, another the scorers. Below a rating of 76 the gaps count for 40% (`STRENGTH` in `team.js`), so a weak pick hurts but is not fatal. Formation adds or takes strength by the number in each line (`COUNT_BONUS`), styles trade attack for defence.
+Adapted from Grassroots Manager. Four strengths (keeper, defence, midfield, attack); each minute midfield decides the ball, then shot, on target, goal. One random stream decides the score, another the scorers. Below a rating of 76 the gaps count for 40% (`STRENGTH` in `team.js`), so a weak pick hurts but is not fatal. A shoot-out is a pure 50/50: a coin toss for who kicks first and the same chance (76%) for every kick, so neither ratings nor kick order favour anyone (Stuart, 27 Dec). Formation adds or takes strength by the number in each line (`COUNT_BONUS`), styles trade attack for defence.
 
 Opponents are real squads' best elevens, drawn from stronger slices of all 432 as the run goes on (`BANDS`).
 
@@ -92,7 +92,7 @@ Opponents are real squads' best elevens, drawn from stronger slices of all 432 a
 | --- | --- | --- | --- | --- |
 | Random picks | 3% | 0.4% | almost never | 0.0% |
 | Sensible picks (one of the best three, no rerolls) | 15% | 11% | 1% | 0.3% |
-| Best pick every time (rerolls a squad with nobody rated 85+) | 30% | 34% | 3% | 2.1% |
+| Best pick every time (rerolls a squad with nobody rated 85+) | 30% | 33% | 3% | 2.1% |
 
 - All seven formations win within 2 points of each other. Attacking style still wins more than defensive with fewer clean sheets to show for it; revisit after real play.
 - Goals per game: about 2.4 for a sensible XI, 3.3 for the best. Stuart asked for slightly smaller scores (26 Dec): matches with 7 or more goals went from 6% to 4% (sensible) and 15% to 10% (best).
