@@ -63,7 +63,7 @@ export const goalsScored = (r) => r.matches.reduce((total, m) => total + m.score
 
 /** Personal records over every finished run. */
 export function records(history) {
-  const scorers = new Map();
+  const players = new Map();
   let best = null;
   let mostGoals = null;
   let biggestWin = null;
@@ -83,11 +83,11 @@ export function records(history) {
     }
     // The same footballer counts as one, whichever World Cup he came from.
     for (const [id, p] of inRun) {
-      const row = scorers.get(id) || { id, name: p.name, goals: 0, assists: 0, runs: 0 };
+      const row = players.get(id) || { id, name: p.name, goals: 0, assists: 0, runs: 0 };
       row.goals += p.goals;
       row.assists += p.assists;
       row.runs++;
-      scorers.set(id, row);
+      players.set(id, row);
     }
   }
   return {
@@ -97,7 +97,30 @@ export function records(history) {
     best,
     mostGoals,
     biggestWin,
-    scorers: [...scorers.values()].filter((p) => p.goals > 0)
-      .sort((a, b) => b.goals - a.goals || b.assists - a.assists || a.runs - b.runs || a.name.localeCompare(b.name)),
+    players: [...players.values()],
   };
+}
+
+// What each player table is ranked by, then what splits a tie.
+const ORDER = {
+  goals: ['goals', 'assists'],
+  assists: ['assists', 'goals'],
+  runs: ['runs', 'goals', 'assists'],
+};
+
+/**
+ * The top players by goals, assists or runs (times picked). Players level on
+ * that figure share a rank. Anyone on none of it is left out.
+ */
+export function ranking(players, by, limit = 20) {
+  const keys = ORDER[by];
+  const sorted = players.filter((p) => p[by] > 0).sort((a, b) => {
+    for (const k of keys) if (a[k] !== b[k]) return b[k] - a[k];
+    return a.name.localeCompare(b.name);
+  });
+  let rank = 0;
+  return sorted.slice(0, limit).map((p, i) => {
+    if (!i || p[by] !== sorted[i - 1][by]) rank = i + 1;
+    return { ...p, rank };
+  });
 }

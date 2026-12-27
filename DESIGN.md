@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 27 Dec 2026 (version 2: fair shoot-outs)
+Last updated: 27 Dec 2026 (version 3: player tables in Records, on the test branch)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -56,6 +56,7 @@ Look C, "Tactics board". Home (setup) → squad just rolled → pitch and pick �
 - The tournament is played in full at kick-off and stored in the save, then revealed match by match, so an engine update can't rewrite a run in progress.
 - Saved in `localStorage`. A finished run is under 4 KB, so there is room for over a thousand. A run counts once it has kicked off, even if the player leaves before the last match.
 - Records, run history and past runs are worked out from the stored runs, never stored themselves.
+- Records has player tables for goals, assists and most picked (times in a kicked-off XI), top 20 each, level players sharing a rank, and lists the last 20 runs. The limits are on screen only: every run is kept and counted.
 - Preview: publish `index.html`, `css/game.css`, `js/`, `data/squads.json` and `fonts/` as they are; no build step.
 
 ## Releases

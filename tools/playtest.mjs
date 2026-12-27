@@ -77,6 +77,11 @@ await act('home');
 await act('records');
 assert.equal(await page.locator('[data-act="open"]').count(), 2);
 await shot('records');
+for (const by of ['assists', 'runs']) {
+  await page.locator(`[data-by="${by}"]`).click();
+  assert.equal(await page.locator(`[data-by="${by}"][aria-pressed="true"]`).count(), 1);
+  await shot(`records-${by}`);
+}
 await page.locator('[data-act="open"]').last().click();
 await shot('past');
 await page.locator('[data-tab="stats"]').click();
@@ -87,7 +92,8 @@ await act('records');
 await context.setOffline(false);
 await page.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); });
 await page.reload();
-await page.waitForFunction(async () => (await (await caches.open('golden-generation-v1')).keys()).length >= 20);
+const cache = (await (await fetch(`${server.url}sw.js`)).text()).match(/golden-generation-v\d+(?=')/)[0];
+await page.waitForFunction(async (name) => (await (await caches.open(name)).keys()).length >= 20, cache);
 
 assert.deepEqual(errors, []);
 console.log('Play-through passed. Screenshots in dist/playtest/.');

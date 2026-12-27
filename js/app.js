@@ -7,12 +7,12 @@ import { newDraft, roll, reroll, pick, eligible, openSlots } from './draft.js';
 import { playTournament, opponentPool } from './tournament.js';
 import { loadSave, writeSave } from './save.js';
 import { runStats } from './stats.js';
-import { finishRun, matchesOf, records, goalsScored } from './history.js';
+import { finishRun, matchesOf, records, ranking, goalsScored } from './history.js';
 import { shareText } from './share.js';
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
 
 // Bump together with VERSION in sw.js on every release.
-const APP_VERSION = '2';
+const APP_VERSION = '3';
 
 const app = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -26,6 +26,7 @@ let selected = null; // player id chosen but not yet added
 let confirmNew = false;
 let tab = 'team'; // which half of the end screen is showing
 let viewing = 0; // which past run is open
+let ranked = 'goals'; // which player table the records show
 let backTo = 'home'; // where the rules screen returns to
 let notice = ''; // one line of feedback under a button
 let copyText = ''; // shown to copy by hand when the phone won't share
@@ -201,15 +202,14 @@ const SCREENS = {
       ['Best finish', resultTitle(x.best)], ['Most goals in a run', goalsScored(x.mostGoals)],
       ['Biggest win', x.biggestWin ? `${x.biggestWin.score[0]}–${x.biggestWin.score[1]} v ${esc(x.biggestWin.opponent)}` : '–'],
     ];
-    const scorerRows = x.scorers.slice(0, 20).map((p) => `<tr><td>${esc(p.name)}</td><td>${p.goals}</td><td>${p.assists}</td><td>${p.runs}</td></tr>`);
     const runs = h.map((r, i) => `<button type="button" class="row" data-act="open" data-i="${i}">
       <span class="name">${resultTitle(r)}<small>${date(r.at)} · ${r.formation}, ${r.style}${r.mode === 'memory' ? ', from memory' : ''}</small></span>
-      <span class="note">${goalsScored(r)} scored, ${r.conceded} let in</span></button>`).reverse();
+      <span class="note">${goalsScored(r)} scored, ${r.conceded} let in</span></button>`).slice(-RUNS_SHOWN).reverse();
     return `${top}<div class="scroll"><div class="pad">
         <table>${facts.map(([k, v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('')}</table>
-        ${x.scorers.length ? `<table><tr><th>All-time scorers</th><th>Goals</th><th>Assists</th><th>Runs</th></tr>${scorerRows.join('')}</table>` : ''}
       </div>
-      <h2 class="group">Every run</h2>${runs.join('')}${CREDIT}</div>`;
+      <h2 class="group">Players, all runs</h2>${playerTable(x.players)}
+      <h2 class="group">${h.length > RUNS_SHOWN ? `Last ${RUNS_SHOWN} runs` : 'Every run'}</h2>${runs.join('')}${CREDIT}</div>`;
   },
 
   rules() {
@@ -238,6 +238,22 @@ const SCREENS = {
 };
 
 const date = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const RUNS_SHOWN = 20;
+const RANKINGS = { goals: 'Goals', assists: 'Assists', runs: 'Most picked' };
+const COLUMNS = { goals: 'Goals', assists: 'Assists', runs: 'Picks' };
+
+/** The top 20 by the chosen figure, which is the first column. */
+function playerTable(players) {
+  const keys = [ranked, ...Object.keys(COLUMNS).filter((k) => k !== ranked)];
+  const tabs = Object.entries(RANKINGS).map(([k, label]) =>
+    `<button type="button" class="chip${ranked === k ? ' on' : ''}" data-act="rank" data-by="${k}" aria-pressed="${ranked === k}">${label}</button>`);
+  const rows = ranking(players, ranked).map((p) =>
+    `<tr><td>${p.rank}</td><td>${esc(p.name)}</td>${keys.map((k) => `<td>${p[k]}</td>`).join('')}</tr>`);
+  return `<div class="tabs three">${tabs.join('')}</div><div class="pad">${rows.length
+    ? `<table class="ranking"><tr><th></th><th>Player</th>${keys.map((k) => `<th>${COLUMNS[k]}</th>`).join('')}</tr>${rows.join('')}</table>`
+    : `<p class="hint">No ${ranked} yet.</p>`}</div>`;
+}
 
 /** The end of a run, whether it has just finished or is being looked back at. */
 function endScreen(res, d, actions, backLabel, backAct, when = '') {
@@ -412,6 +428,7 @@ const ACTIONS = {
   tab(data) { tab = data.tab; render(); app.querySelector('.scroll').scrollTop = 0; },
   home() { confirmNew = false; selected = null; clearNotes(); go('home'); },
   records() { clearNotes(); go('records'); },
+  rank({ by }) { ranked = by; render(); },
   open({ i }) { viewing = Number(i); tab = 'team'; clearNotes(); go('past'); },
   rules() { backTo = screen; clearNotes(); go('rules'); },
   back() { clearNotes(); go(backTo); },
