@@ -110,6 +110,9 @@ await act('home');
 await act('stats');
 await shot('allstats-empty');
 await act('home');
+await act('awards');
+await shot('awards-empty');
+await act('home');
 await fullRun('first');
 await page.locator('[data-tab="stats"]').click();
 await shot('stats');
@@ -153,6 +156,18 @@ for (const by of ['style', 'both']) {
   assert.equal(await page.locator(`[data-by="${by}"][aria-pressed="true"]`).count(), 1);
 }
 await shot('allstats-setups');
+
+await act('home');
+await act('awards');
+assert.equal(await page.locator('.award').count(), 4 + 7 + 5 + 3);
+await shot('awards');
+for (const id of ['tactician', 'globetrotter', 'traveller', 'giantkiller']) {
+  await page.locator(`[data-act="expand"][data-id="${id}"]`).click();
+  assert.equal(await page.locator(`[data-id="${id}"][aria-expanded="true"]`).count(), 1);
+  await page.locator(`[data-id="${id}"]`).scrollIntoViewIfNeeded();
+  await shot(`awards-${id}`);
+  await page.locator(`[data-act="expand"][data-id="${id}"]`).click();
+}
 
 // A cache cleared by another app on the same address is filled again.
 await context.setOffline(false);

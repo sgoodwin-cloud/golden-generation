@@ -8,6 +8,7 @@ const CORE = [
   './index.html',
   './manifest.json',
   './css/game.css',
+  './js/achievements.js',
   './js/alltime.js',
   './js/app.js',
   './js/career.js',
