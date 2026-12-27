@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 27 Dec 2026 (version 4 on a test branch: squad ratings in Records)
+Last updated: 27 Dec 2026 (version 4: squad ratings in Records)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
