@@ -44,7 +44,8 @@ function shape(table) {
   let first = grid.findIndex((r) => !r.every((c) => c.head || !c.text) && r.some((c) => playerIn(c)));
   if (first < 0) return null;
   const width = Math.max(...grid.map((r) => r.length));
-  const head = grid.slice(0, first);
+  // A "Goalkeepers" band across the table is a divider, not a column heading.
+  const head = grid.slice(0, first).filter((r) => !r.every((c) => /^(goalkeeper|defender|midfielder|forward)s?$|^$/i.test(c.text)));
   const label = Array.from({ length: width }, (_, c) => [...new Set(head.map((r) => r[c]?.text || ''))].filter(Boolean).join(' / '));
   const rows = grid.slice(first);
   let nameCol = label.findIndex((l) => l.split(' / ').some((p) => NAME_HEAD.test(p)));

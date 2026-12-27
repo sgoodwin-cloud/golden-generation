@@ -48,6 +48,18 @@ test('well-known seasons read correctly', () => {
   }
 });
 
+test('nobody has goals that are really their appearances', () => {
+  for (const s of squads) {
+    for (const p of s.players) {
+      const where = `${p.name}, ${s.team} ${s.year}`;
+      if (p.pos === 'GK') assert.ok(p.goals <= 1, where);
+      else if (p.pos !== 'FW' && p.goals >= 6) assert.ok(p.goals < p.starts + p.subs, where);
+    }
+  }
+  const newcastle = (name) => player(2023, 'Newcastle United', name).goals;
+  assert.deepEqual(['Nick Pope', 'Fabian Schär', 'Bruno Guimarães', 'Alexander Isak'].map(newcastle), [0, 4, 7, 21]);
+});
+
 test('hand entries are applied', () => {
   for (const [year, name, rating] of hand.players) {
     const found = squads.filter((s) => s.year === year).flatMap((s) => s.players).find((p) => p.name === name);
