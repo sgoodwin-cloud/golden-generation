@@ -2,15 +2,26 @@
 // other. No screen code; the browser's storage is passed in.
 
 export const CAREER_KEY = 'golden-generation-career';
-export const CAREER_VERSION = 1;
+export const CAREER_VERSION = 2;
 export const SLOTS = 3;
 
 export const emptyCareers = () => ({ v: CAREER_VERSION, slots: Array(SLOTS).fill(null) });
 
 /** Bring an older save up to date. A newer or unreadable one gives null. */
 export function migrateCareers(data) {
-  if (!data || data.v !== CAREER_VERSION || !Array.isArray(data.slots)) return null;
-  return data;
+  if (!data || data.v > CAREER_VERSION || !Array.isArray(data.slots)) return null;
+  if (data.v === 1) {
+    // Version 1 (app version 7) had no training or upgrades. Everyone was on the
+    // wage for his rating, and this season's games are counted from the fixtures played.
+    for (const c of data.slots) {
+      if (!c) continue;
+      const played = c.phase === 'season' ? c.league.round : 0;
+      for (const p of c.squad) Object.assign(p, { signedAt: p.rating, seasonApps: Math.min(p.apps, played) });
+      Object.assign(c, { upgrades: { ground: 0, scouting: 0, stadium: 0 }, focus: [], trained: [] });
+    }
+    data = { ...data, v: 2 };
+  }
+  return data.v === CAREER_VERSION ? data : null;
 }
 
 export function loadCareers(storage) {

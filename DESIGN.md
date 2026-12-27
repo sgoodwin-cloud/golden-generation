@@ -17,7 +17,8 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | 3 – Version 1 release | Done 27 Dec 2026: Stuart played a full run in airplane mode |
 | Career mode 1 – Player data | Done 27 Dec 2026: Stuart checked the ratings |
 | Career mode 2 – Career core (version 7) | Done 27 Dec 2026: Stuart played the preview, difficulty feels right; live |
-| Career mode 3–4 – Growth, depth | Not started (design doc, "Progression mode") |
+| Career mode 3 – Growth (version 8) | Built, on the branch and preview, waiting for Stuart to play it |
+| Career mode 4 – Depth (links, perks) | Not started (design doc, "Progression mode") |
 
 Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golden-generation/
 
@@ -124,7 +125,10 @@ Three slots. Name a club, draft eleven players rated 72 or lower from rolled clu
 - Every random choice follows from the career's seed, so closing the app can't reroll a result or an offer. A match is played and saved before it is shown.
 - Rivals are real club seasons drawn from a slice of all 686 by the strength of their best eleven; none shares a player with your squad when the season starts.
 - Career mode counts every rating point in full. Quick play softens ratings below 76, which made signings in the lower divisions hard to feel.
-- Balance (200 careers): a bot that always takes the best wins the title in a median of 12 seasons (10th to 90th: 8 to 17); one that drafts loosely and signs half the time, 22. Growth (milestone 3) will make it quicker, so retune then.
+- Training happens when a season ends: 1 point for anyone with 4 or more games, plus 1 a training ground level, plus 1 for up to three chosen for extra training. Nobody passes the best rating he has in any season. Wages stay at what he signed for (`signedAt`); fees and sale prices follow his current rating.
+- Upgrades (between seasons, three levels each at £300k, £900k, £2m): training ground, scouting (one more signing choice a level) and stadium (20% more prize money a level).
+- The career save is version 2; version 1 careers (app version 7) are upgraded.
+- Balance (200 careers): a bot that always takes the best wins the title in a median of 10 seasons (10th to 90th: 8 to 14); one that drafts loosely and signs half the time, 14. The bottom division is as it was in version 7; the top three were made stronger to make room for growth.
 
 ## League player data (career mode)
 

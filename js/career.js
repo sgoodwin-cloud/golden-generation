@@ -17,12 +17,25 @@ export const RULES = {
   // from (0 weakest, 1 best), the wage cap, and the money on offer.
   divisions: {
     4: { band: [0, 0.08], cap: 170, win: 100, season: 200 },
-    3: { band: [0.04, 0.22], cap: 300, win: 160, season: 400 },
-    2: { band: [0.12, 0.4], cap: 500, win: 300, season: 800 },
-    1: { band: [0.28, 0.7], cap: 800, win: 500, season: 1600 },
+    3: { band: [0.1, 0.35], cap: 300, win: 160, season: 400 },
+    2: { band: [0.35, 0.7], cap: 500, win: 300, season: 800 },
+    1: { band: [0.7, 1], cap: 800, win: 500, season: 1600 },
   },
   feePerWage: 25,
+  // Training, at the end of each season. A player never goes past his best
+  // season in the data.
+  train: { played: 1, spare: 0, games: 4, focus: 1, focusPlayers: 3 },
+  // Upgrades, bought between seasons: the price of each level in turn.
+  upgradeCosts: [300, 900, 2000],
+  stadiumBoost: 0.2, // more prize money per stadium level
 };
+
+export const UPGRADES = {
+  ground: { name: 'Training ground', gives: 'Everyone who trains gains 1 more a level.' },
+  scouting: { name: 'Scouting', gives: 'One more player to choose from after a win, each level.' },
+  stadium: { name: 'Stadium', gives: '20% more prize money a level.' },
+};
+const noUpgrades = () => ({ ground: 0, scouting: 0, stadium: 0 });
 
 // Career mode counts every rating point in full (quick play softens the low
 // end), so that a better signing is felt even in the bottom division.
@@ -49,15 +62,35 @@ function index(squads) {
       .filter((t) => t.xi)
       .map((t) => ({ key: squadKey(t.s), team: t.s.team, overall: t.xi.reduce((a, p) => a + p.rating, 0) / 11, players: t.s.players }))
       .sort((a, b) => a.overall - b.overall || (a.key < b.key ? -1 : 1));
-    indexes.set(squads, { byKey, ranked });
+    const best = new Map();
+    for (const s of squads) for (const p of s.players) if (!(best.get(p.id) >= p.rating)) best.set(p.id, p.rating);
+    indexes.set(squads, { byKey, ranked, best });
   }
   return indexes.get(squads);
 }
 
 const signed = (player, s) => ({
   id: player.id, name: player.name, pos: player.pos, rating: player.rating,
-  team: s.team, year: s.year, apps: 0, goals: 0, assists: 0,
+  team: s.team, year: s.year, apps: 0, goals: 0, assists: 0, signedAt: player.rating, seasonApps: 0,
 });
+
+/** The rating training can take a player to: his best season. */
+export const potential = (squads, p) => Math.max(p.rating, index(squads).best.get(p.id) || 0);
+
+/** What training would add to a player if the season ended now. */
+export function trainingGain(c, squads, p) {
+  const { played, spare, games, focus } = RULES.train;
+  const gain = (p.seasonApps >= games ? played : spare) + c.upgrades.ground + (c.focus.includes(p.id) ? focus : 0);
+  return Math.min(gain, potential(squads, p) - p.rating);
+}
+
+/** Choose, or drop, a player for extra training. */
+export function toggleFocus(c, id) {
+  if (c.focus.includes(id)) c.focus = c.focus.filter((x) => x !== id);
+  else if (c.focus.length < RULES.train.focusPlayers && c.squad.some((p) => p.id === id)) c.focus.push(id);
+  else throw new Error('No extra training places left');
+  return c;
+}
 
 export function newCareer({ name, colours, formation, seed }) {
   return {
@@ -66,6 +99,7 @@ export function newCareer({ name, colours, formation, seed }) {
     tactics: { formation, style: 'balanced', xi: [] },
     draft: { current: null, rerolls: RULES.draftRerolls, rngState: hashSeed('career-draft', seed) },
     league: null, last: null, offer: null, history: [],
+    upgrades: noUpgrades(), focus: [], trained: [],
   };
 }
 
@@ -215,14 +249,14 @@ export function table(c, squads) {
   return rows.sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.lot - y.lot);
 }
 
-/** Three players from the side just beaten, mostly their regulars. */
+/** Players (three, more with scouting) from the side just beaten, mostly their regulars. */
 function makeOffer(c, them) {
   const yours = new Set(c.squad.map((p) => p.id));
   const pool = them.squad.players.filter((p) => !yours.has(p.id))
     .sort((a, b) => b.rating - a.rating || a.id - b.id)
     .slice(0, 14);
   const rng = makeRng(hashSeed('offer', c.seed, c.season, c.league.round));
-  return { squad: squadKey(them.squad), ids: rng.shuffle(pool).slice(0, 3).map((p) => p.id) };
+  return { squad: squadKey(them.squad), ids: rng.shuffle(pool).slice(0, 3 + c.upgrades.scouting).map((p) => p.id) };
 }
 
 export function offered(c, squads) {
@@ -249,7 +283,7 @@ export function playRound(c, squads) {
     if (x === 0) mine = { ...m, opponent: sides[1], n: y };
   });
 
-  for (const p of xi) p.apps++;
+  for (const p of xi) { p.apps++; p.seasonApps++; }
   for (const g of mine.goals) {
     if (g.side !== 0) continue;
     xi.find((p) => p.id === g.id).goals++;
@@ -257,7 +291,7 @@ export function playRound(c, squads) {
     if (helper) helper.assists++;
   }
 
-  const { win } = RULES.divisions[c.division];
+  const win = prizeMoney(c, RULES.divisions[c.division].win);
   const earned = mine.winner === 0 ? win : mine.winner === null ? Math.round(win / 3) : 0;
   c.bank += earned;
   c.offer = mine.winner === 0 ? makeOffer(c, mine.opponent) : null;
@@ -277,7 +311,7 @@ function endSeason(c, squads) {
   const champions = c.division === 1 && pos === 1;
   const up = c.division > 1 && pos <= 2;
   const down = c.division < 4 && pos > RULES.teams - 2;
-  const prize = Math.round(RULES.divisions[c.division].season * (RULES.teams + 1 - pos) / RULES.teams);
+  const prize = prizeMoney(c, RULES.divisions[c.division].season * (RULES.teams + 1 - pos) / RULES.teams);
   c.bank += prize;
   const top = [...c.squad].sort((a, b) => b.goals - a.goals)[0];
   c.history.push({
@@ -286,6 +320,32 @@ function endSeason(c, squads) {
     top: top?.goals ? { name: top.name, goals: top.goals } : null,
   });
   c.phase = 'ended';
+  train(c, squads);
+}
+
+const prizeMoney = (c, base) => Math.round(base * (1 + RULES.stadiumBoost * c.upgrades.stadium));
+
+/** The summer: everyone moves towards his best season. */
+function train(c, squads) {
+  c.trained = [];
+  for (const p of c.squad) {
+    const gain = trainingGain(c, squads, p);
+    if (gain > 0) c.trained.push({ id: p.id, name: p.name, from: p.rating, to: p.rating + gain });
+    p.rating += gain;
+    p.seasonApps = 0;
+  }
+  c.trained.sort((a, b) => b.to - a.to);
+}
+
+/** The price of the next level, or null at the top. */
+export const upgradeCost = (c, key) => RULES.upgradeCosts[c.upgrades[key]] ?? null;
+
+export function buyUpgrade(c, key) {
+  const cost = upgradeCost(c, key);
+  if (c.phase !== 'ended' || cost === null || cost > c.bank) throw new Error('That upgrade can’t be bought now');
+  c.bank -= cost;
+  c.upgrades[key]++;
+  return c;
 }
 
 export function nextSeason(c, squads) {
@@ -300,7 +360,9 @@ export function nextSeason(c, squads) {
 
 // ---------- Signing and selling ----------
 
-export const wageBill = (c) => c.squad.reduce((sum, p) => sum + wage(p.rating), 0);
+/** A player keeps the wage he signed for, however good training makes him. */
+export const wageOf = (p) => wage(p.signedAt);
+export const wageBill = (c) => c.squad.reduce((sum, p) => sum + wageOf(p), 0);
 export const wageCap = (c) => RULES.divisions[c.division].cap;
 
 /** Why a player can't be signed, or null if he can. */
@@ -334,6 +396,7 @@ export function release(c, id) {
   const player = c.squad.find((p) => p.id === id);
   c.bank += salePrice(player.rating);
   c.squad = c.squad.filter((p) => p !== player);
+  c.focus = c.focus.filter((x) => x !== id);
   c.tactics.xi = c.tactics.xi.filter((x) => x !== id);
   // Keep a shape the squad can still fill.
   const can = formationsFor(c.squad);

@@ -2,7 +2,7 @@
 // taps into moves. app.js owns the page and hands over the pieces both share.
 
 import * as career from './career.js';
-import { DIVISION_NAMES, RULES, seasonName, wage, fee, salePrice } from './career.js';
+import { DIVISION_NAMES, RULES, UPGRADES, seasonName, wage, wageOf, fee, salePrice } from './career.js';
 import { loadCareers, writeCareers } from './career-save.js';
 import { loadPl } from './pl-squads.js';
 import { FORMATIONS, STYLES, POSITIONS, headline } from './team.js';
@@ -52,6 +52,26 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       <span class="note">${note}</span><span class="rating">${right}</span></button>`;
   const from = (p) => `${esc(p.team)} ${seasonName(p.year)}`;
 
+  const canReach = (p) => {
+    const top = career.potential(squads, p);
+    return top > p.rating ? `can reach ${top}` : 'at his best';
+  };
+
+  /** What training did over the summer, and what to spend the money on. */
+  function summer() {
+    const x = c();
+    const gains = x.trained.length
+      ? `<table><tr><th>Better after training</th><th>Was</th><th>Now</th></tr>${x.trained.map((t) => `<tr><td>${esc(t.name)}</td><td>${t.from}</td><td><b>${t.to}</b></td></tr>`).join('')}</table>`
+      : '<p class="hint">Nobody improved in training this time.</p>';
+    const shop = Object.entries(UPGRADES).map(([key, u]) => {
+      const level = x.upgrades[key];
+      const cost = career.upgradeCost(x, key);
+      return `<div class="upgrade"><span><b>${u.name}</b><small>${u.gives}</small><span class="pips" aria-label="Level ${level} of ${RULES.upgradeCosts.length}">${RULES.upgradeCosts.map((_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span></span>
+        <button type="button" class="chip" data-act="c-buy" data-key="${key}" ${cost === null || cost > x.bank ? 'disabled' : ''}>${cost === null ? 'Full' : confirm === `buy${key}` ? 'Tap again' : money(cost)}</button></div>`;
+    });
+    return `${gains}<h2 class="group">Upgrades</h2>${shop.join('')}`;
+  }
+
   function tableHtml() {
     const up = c().division > 1;
     const rows = career.table(c(), squads).map((t, i) => {
@@ -77,7 +97,7 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       return `${head('home', 'Menu', 'Career')}
         <div class="scroll">${slots.join('')}<div class="pad words">
           <p>Start your own club with a modest first eleven and take it from the fourth division to the title.</p>
-          <p>A season is seven matches. The top two go up and the bottom two go down, and going down just means another go. Beat a side and you can sign one of three of their players, if you can afford the fee and the wages.</p>
+          <p>A season is seven matches. The top two go up and the bottom two go down, and going down just means another go. Beat a side and you can sign one of their players, if you can afford the fee and the wages. Players who play get better each summer, and you can spend prize money on your training ground, scouting and stadium.</p>
           ${failed || keepFailed() ? '<p class="warn">This phone isn’t saving. Check that private browsing is off.</p>' : ''}
         </div>${CREDIT}</div>`;
     },
@@ -126,6 +146,7 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
           <div class="purse"><span>Bank <b>${money(x.bank)}</b></span><span>Wages <b>${money(career.wageBill(x))}</b> of ${money(career.wageCap(x))} a week</span></div></header>
         <div class="scroll"><div class="pad">
           ${summary}
+          ${ended ? summer() : ''}
           ${offers.length ? `<button type="button" class="btn offer-note" data-act="c-offer">You can sign a player</button>` : ''}
           ${next ? `<h2 class="group">Match ${x.league.round + 1} of ${RULES.teams - 1}</h2>${versus(next)}${result}` : result}
           ${tableHtml()}${past}
@@ -166,15 +187,20 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       const rows = [...POSITIONS].reverse().flatMap((pos) => {
         const list = x.squad.filter((p) => p.pos === pos).sort((a, b) => b.rating - a.rating);
         return [`<h2 class="group">${POSITION_NAMES[pos]}</h2>`, ...list.map((p) => row(p, {
-          act: 'c-mark', on: p.id === selected, sub: `${from(p)} · ${money(wage(p.rating))} a week`, note: `${p.apps} games<br>${p.goals} goals, ${p.assists} assists`,
+          act: 'c-mark', on: p.id === selected, sub: `${from(p)} · ${money(wageOf(p))} a week<br>${canReach(p)}${x.focus.includes(p.id) ? ' · <b>extra training</b>' : ''}`, note: `${p.apps} games<br>${p.goals} goals, ${p.assists} assists`,
         }))];
       });
       const sellable = chosen && career.canRelease(x, chosen.id);
       const label = !chosen ? 'Tap a player to sell him' : !sellable ? 'You need him to field a team'
         : `${confirm === `sell${chosen.id}` ? 'Tap again to sell' : `Sell ${esc(shortName(chosen.name))}`} for ${money(salePrice(chosen.rating))}`;
-      return `${head('c-club', 'Back', 'Squad', `${x.squad.length} of ${RULES.squadMax}`)}
+      const training = chosen && x.focus.includes(chosen.id);
+      const full = x.focus.length >= RULES.train.focusPlayers;
+      const extra = !chosen ? `Extra training (${x.focus.length} of ${RULES.train.focusPlayers})`
+        : training ? 'Stop extra training' : full ? `All ${RULES.train.focusPlayers} places taken` : 'Give extra training';
+      return `${head('c-club', 'Back', 'Squad', `${x.squad.length} of ${RULES.squadMax}`, `<p class="tagline">Each summer, anyone who played ${RULES.train.games} or more matches improves, up to the best season he ever had. Pick ${RULES.train.focusPlayers} for extra training.</p>`)}
         <div class="scroll">${rows.join('')}${CREDIT}</div>
-        <div class="actions">${button('c-sell', label, sellable ? 'go' : '', sellable ? '' : 'disabled')}</div>`;
+        <div class="actions">${button('c-focus', extra, training || !chosen || full ? '' : 'go', chosen && (training || !full) ? '' : 'disabled')}
+          ${button('c-sell', label, '', sellable ? '' : 'disabled')}</div>`;
     },
 
     'c-offer'() {
@@ -186,10 +212,10 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       const rows = offers.map((p) => {
         const mine = career.lineup(x).filter((q) => q.pos === p.pos).map((q) => q.rating);
         return row(p, { act: 'c-mark', on: p.id === selected, note: `Fee ${money(fee(p.rating))}<br>${money(wage(p.rating))} a week`,
-          sub: `${POSITION_NAME[p.pos]} · yours are rated ${Math.min(...mine)}–${Math.max(...mine)}` });
+          sub: `${POSITION_NAME[p.pos]} · ${canReach(p)}<br>Yours are rated ${Math.min(...mine)}–${Math.max(...mine)}` });
       });
       const label = !chosen ? 'Choose a player' : why || `Sign ${esc(shortName(chosen.name))}`;
-      return `${head('c-club', 'Back', 'Sign one', '', `<p class="tagline">You beat ${esc(team)}, so one of these three can join you.</p>`)}
+      return `${head('c-club', 'Back', 'Sign one', '', `<p class="tagline">You beat ${esc(team)}, so one of these ${offers.length} can join you.</p>`)}
         <div class="scroll">${rows.join('')}<div class="pad">
           <table><tr><td>Bank</td><td><b>${money(x.bank)}</b></td></tr><tr><td>Weekly wages</td><td><b>${money(career.wageBill(x))} of ${money(career.wageCap(x))}</b></td></tr><tr><td>Squad</td><td><b>${x.squad.length} of ${RULES.squadMax}</b></td></tr></table>
           <p class="hint">Short of room or wages? Go to your squad and sell someone first. The offer stays open until your next match.</p></div>${CREDIT}</div>
@@ -305,6 +331,12 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
     'c-formation': ({ value }) => { selected = null; change(() => career.setFormation(c(), value)); },
     'c-style': ({ value }) => change(() => { c().tactics.style = value; }),
     'c-best': () => { selected = null; change(() => career.pickBest(c())); },
+    'c-focus': () => change(() => career.toggleFocus(c(), selected)),
+    'c-buy': ({ key }) => {
+      if (confirm !== `buy${key}`) { confirm = `buy${key}`; render(); return; }
+      confirm = null;
+      change(() => career.buyUpgrade(c(), key));
+    },
     'c-sell': () => {
       if (confirm !== `sell${selected}`) { confirm = `sell${selected}`; render(); return; }
       const id = selected;

@@ -15,7 +15,7 @@ import { achievements, justEarned, earnedIn, TIERS, TIER_NAMES } from './achieve
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
 
 // Bump together with VERSION in sw.js on every release.
-const APP_VERSION = '7';
+const APP_VERSION = '8';
 
 const app = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as career from '../js/career.js';
-import { loadCareers, writeCareers, emptyCareers, CAREER_KEY } from '../js/career-save.js';
+import { loadCareers, writeCareers, emptyCareers, migrateCareers, CAREER_KEY } from '../js/career-save.js';
 import { loadPl } from '../js/pl-squads.js';
 import { playCareer, simulate } from '../tools/career-bot.js';
 
@@ -122,9 +122,62 @@ test('three slots are saved apart from quick play, and nothing unreadable is los
   assert.equal(box.get(`${CAREER_KEY}-unread`), '{"v":99}');
 });
 
+test('training improves those who played, never past their best season, and wages stay put', () => {
+  const c = drafted(3);
+  const keen = c.squad.find((p) => career.potential(squads, p) >= p.rating + 2);
+  career.toggleFocus(c, keen.id);
+  const before = new Map(c.squad.map((p) => [p.id, p.rating]));
+  const bill = career.wageBill(c);
+  for (let i = 0; i < 7; i++) { c.offer = null; career.playRound(c, squads); }
+  for (const p of c.squad) {
+    assert.ok(p.rating >= before.get(p.id) && p.rating <= career.potential(squads, p));
+    assert.equal(p.seasonApps, 0);
+  }
+  assert.equal(c.squad.find((p) => p.id === keen.id).rating, before.get(keen.id) + 2);
+  assert.equal(career.wageBill(c), bill);
+});
+
+test('only three get extra training', () => {
+  const c = drafted();
+  for (const p of c.squad.slice(0, 3)) career.toggleFocus(c, p.id);
+  assert.throws(() => career.toggleFocus(c, c.squad[3].id));
+  career.toggleFocus(c, c.squad[0].id);
+  assert.equal(c.focus.length, 2);
+});
+
+test('upgrades are bought between seasons and do what they say', () => {
+  const c = drafted(3);
+  c.bank = 100000;
+  assert.throws(() => career.buyUpgrade(c, 'ground'));
+  for (let i = 0; i < 7; i++) career.playRound(c, squads);
+  const bank = c.bank;
+  career.buyUpgrade(c, 'scouting');
+  assert.equal(c.bank, bank - career.RULES.upgradeCosts[0]);
+  for (let i = 0; i < 2; i++) career.buyUpgrade(c, 'scouting');
+  assert.equal(career.upgradeCost(c, 'scouting'), null);
+  assert.throws(() => career.buyUpgrade(c, 'scouting'));
+  career.nextSeason(c, squads);
+  while (!c.offer && c.phase === 'season') career.playRound(c, squads);
+  if (c.offer) assert.equal(career.offered(c, squads).length, 6);
+});
+
+test('a version 1 career is upgraded, not wiped', () => {
+  const c = drafted(3);
+  career.playRound(c, squads);
+  career.playRound(c, squads);
+  const old = copy(c);
+  for (const k of ['upgrades', 'focus', 'trained']) delete old[k];
+  for (const p of old.squad) { delete p.signedAt; delete p.seasonApps; }
+  const up = migrateCareers({ v: 1, slots: [old, null, null] });
+  assert.equal(up.v, 2);
+  assert.equal(up.slots[0].squad.find((p) => p.apps === 2).seasonApps, 2);
+  assert.equal(career.wageBill(up.slots[0]), career.wageBill(c));
+  career.playRound(up.slots[0], squads);
+});
+
 test('the title takes about ten seasons for a sharp player', () => {
   const r = simulate(squads, 60, 'sharp');
-  assert.ok(r.median >= 8 && r.median <= 16, `median ${r.median}`);
+  assert.ok(r.median >= 8 && r.median <= 13, `median ${r.median}`);
   assert.ok(r.wonBy30 > 0.9);
   assert.ok(playCareer(squads, 5, 'casual', 3).history.length <= 3);
 });

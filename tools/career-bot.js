@@ -30,6 +30,11 @@ function signBest(c, squads) {
   }
 }
 
+function pickTrainees(c, squads) {
+  const room = (p) => career.potential(squads, p) - p.rating;
+  c.focus = [...career.lineup(c)].sort((a, b) => room(b) - room(a)).slice(0, 3).map((p) => p.id);
+}
+
 export function playCareer(squads, seed, skill, seasons = 30) {
   const rng = makeRng(hashSeed('bot', seed));
   const c = career.newCareer({ name: 'Bot FC', colours: 0, formation: rng.pick(Object.keys(FORMATIONS)), seed });
@@ -43,7 +48,14 @@ export function playCareer(squads, seed, skill, seasons = 30) {
   while (c.history.length < seasons) {
     if (c.phase === 'ended') {
       if (c.history.at(-1).outcome === 'champions') break;
+      // Spend on upgrades, keeping enough back to sign somebody.
+      if (skill === 'sharp' || rng.chance(0.5)) {
+        for (const key of ['ground', 'stadium', 'scouting']) {
+          if (career.upgradeCost(c, key) !== null && career.upgradeCost(c, key) <= c.bank - 250) career.buyUpgrade(c, key);
+        }
+      }
       career.nextSeason(c, squads);
+      if (skill === 'sharp') pickTrainees(c, squads);
     }
     career.playRound(c, squads);
     if (c.offer && (skill === 'sharp' || rng.chance(0.5))) signBest(c, squads);

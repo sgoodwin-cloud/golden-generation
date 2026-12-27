@@ -177,3 +177,14 @@ header.plainhead .bar .link { color: var(--ink); }
 .chip:disabled { opacity: .35; cursor: default; }
 .btn.small:disabled { opacity: .4; }
 .row.on .name small { color: var(--line); }
+
+.upgrade { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.upgrade > span { flex: 1; min-width: 0; }
+.upgrade b { display: block; font-size: 16px; }
+.upgrade small { display: block; font-size: 13px; color: var(--grey); line-height: 1.35; }
+.upgrade .chip { flex-shrink: 0; min-width: 92px; border-color: var(--ink); }
+.pips { display: flex; gap: 4px; padding-top: 6px; }
+.pips i { width: 22px; height: 6px; border-radius: 3px; background: var(--line); }
+.pips i.on { background: var(--turf); }
+.row.on .name small b { color: var(--yellow); }
+.row .name small b { display: inline; font-size: inherit; }
