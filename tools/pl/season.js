@@ -76,6 +76,16 @@ function candidates({ label, people, nameCol }, heading) {
     if (!APPS_HEAD.test(l) && !LEAGUE.test(heading)) continue;
     const values = people.map((p) => appearances(p.cells[c]?.text || ''));
     if (values.filter(Boolean).length < 15) continue;
+    // "Apps | Starts": every appearance, then how many of them were starts.
+    const group = (i) => label[i]?.split(' / ').slice(0, -1).join(' / ');
+    const starts = (i) => /^starts?$/i.test(label[i]?.split(' / ').pop() || '');
+    if (starts(c) && group(c - 1) === group(c) && /app/i.test(label[c - 1]?.split(' / ').pop() || '')) continue;
+    if (starts(c + 1) && group(c + 1) === group(c)) {
+      values.forEach((v, i) => {
+        const n = number(people[i].cells[c + 1]?.text || '');
+        if (v && n !== null && n <= v.starts) values[i] = { starts: n, subs: v.starts - n, split: true };
+      });
+    }
     // Some pages keep substitute appearances in a column of their own.
     const sub = c + 1 < width && SUB_HEAD.test(label[c + 1].split(' / ').pop()) ? c + 1 : -1;
     if (sub >= 0) {

@@ -60,7 +60,7 @@ const boxes = players([...new Set(seasons.flatMap((s) => [...s.squad.keys()]))].
 let looked = 0;
 const career = (box, cs) => {
   const html = get(wikiUrl(box.title), `player-${slug(box.title)}.html`);
-  if (++looked % 250 === 0) console.log('player pages', looked);
+  if (++looked % 1000 === 0) console.log('player pages', looked);
   return html && careerSeason(html, cs.club, cs.year);
 };
 
@@ -91,9 +91,17 @@ const out = seasons.map((s) => {
       stat = career(box, s);
       from = 'c';
       if (!stat) { stat = spellSeason(box, s.club, s.year); from = 'e'; }
-    } else if (stat && s.goals === null) {
-      const other = career(box, s) || spellSeason(box, s.club, s.year);
-      stat = { ...stat, goals: other?.goals || 0 };
+    } else if (stat) {
+      // The player's own page is a second source. A season table that has
+      // fallen behind shows far fewer games than the career table does.
+      const own = career(box, s);
+      if (own && own.starts + own.subs >= stat.starts + stat.subs + 6 && own.starts + own.subs <= s.games) {
+        stat = own;
+        from = 'c';
+      } else if (s.goals === null) {
+        const other = own || spellSeason(box, s.club, s.year);
+        stat = { ...stat, goals: other?.goals || 0 };
+      }
     }
     if (!stat || stat.starts + stat.subs < 1) continue;
     const pos = broad(box.position || '') || p.pos;

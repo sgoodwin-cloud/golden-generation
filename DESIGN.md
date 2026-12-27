@@ -111,7 +111,7 @@ These figures are for the engine's own drafting bots; retune once the prototype 
 | `tools/pl/clubs.js` | Which clubs played each season, with their league record. |
 | `tools/pl/season.js`, `html.js` | Reads a season page. The columns that add up to the club's real league games and goals are the league ones. |
 | `tools/pl/player.js` | Infobox (position, birth year, spells) and career tables from a player's page. |
-| `tools/pl/collect.js` | Puts it together. |
+| `tools/pl/collect.js` | Puts it together. Uses the player's career table instead where the season table shows 6 or more games fewer (a table that was never brought up to date). |
 | `js/pl-ratings.js` | The rating formula: games, goals, league finish, goals conceded, Player of the Year, top scorer. Ranked within the position, on the World Cup curve. |
 | `data/pl-overrides.json` | Player of the Year list and hand-set ratings. |
 

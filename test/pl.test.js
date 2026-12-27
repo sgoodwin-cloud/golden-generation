@@ -60,6 +60,16 @@ test('nobody has goals that are really their appearances', () => {
   assert.deepEqual(['Nick Pope', 'Fabian Schär', 'Bruno Guimarães', 'Alexander Isak'].map(newcastle), [0, 4, 7, 21]);
 });
 
+test('substitute appearances are counted', () => {
+  const games = (year, team, name) => {
+    const p = player(year, team, name);
+    return [p.starts, p.subs];
+  };
+  assert.deepEqual(games(2022, 'Liverpool', 'James Milner'), [7, 24]);
+  assert.deepEqual(games(2011, 'Liverpool', 'Steven Gerrard'), [12, 6]);
+  assert.deepEqual(games(2024, 'Aston Villa', 'Ross Barkley'), [3, 17]);
+});
+
 test('hand entries are applied', () => {
   for (const [year, name, rating] of hand.players) {
     const found = squads.filter((s) => s.year === year).flatMap((s) => s.players).find((p) => p.name === name);
