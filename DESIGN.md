@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 27 Dec 2026 (version 2: fair shoot-outs, not yet on `main`)
+Last updated: 27 Dec 2026 (version 2: fair shoot-outs)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
