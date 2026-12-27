@@ -58,6 +58,9 @@ await act('back');
 await act('records');
 await shot('records-empty');
 await act('home');
+await act('stats');
+await shot('allstats-empty');
+await act('home');
 await fullRun('first');
 await page.locator('[data-tab="stats"]').click();
 await shot('stats');
@@ -90,6 +93,16 @@ await shot('past');
 await page.locator('[data-tab="stats"]').click();
 await shot('past-stats');
 await act('records');
+
+await act('home');
+await act('stats');
+assert.equal(await page.locator('.board .magnet').count(), 11);
+await shot('allstats');
+for (const by of ['style', 'both']) {
+  await page.locator(`[data-act="compare"][data-by="${by}"]`).click();
+  assert.equal(await page.locator(`[data-by="${by}"][aria-pressed="true"]`).count(), 1);
+}
+await shot('allstats-setups');
 
 // A cache cleared by another app on the same address is filled again.
 await context.setOffline(false);
