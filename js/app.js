@@ -10,10 +10,11 @@ import { runStats } from './stats.js';
 import { finishRun, matchesOf, records, ranking, goalsScored, squadRating } from './history.js';
 import { shareText } from './share.js';
 import { careerMode } from './career-app.js';
+import { allTimeStats, winRates, POINTS, CHARM_RUNS } from './alltime.js';
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
 
 // Bump together with VERSION in sw.js on every release.
-const APP_VERSION = '6';
+const APP_VERSION = '7';
 
 const app = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -28,6 +29,7 @@ let confirmNew = false;
 let tab = 'team'; // which half of the end screen is showing
 let viewing = 0; // which past run is open
 let ranked = 'goals'; // which player table the records show
+let compared = 'formation'; // what the win rates are split by
 let backTo = 'home'; // where the rules screen returns to
 let notice = ''; // one line of feedback under a button
 let copyText = ''; // shown to copy by hand when the phone won't share
@@ -48,7 +50,7 @@ const LINES = '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio
 const DEPTH = { GK: 90, DF: 70, MF: 44, FW: 16 };
 
 /** The formation on a pitch: picks as magnets, the rest as dashed rings. */
-function pitch(formation, picks, { target = null, ratings = true, paint = (p) => kit(p.code) } = {}) {
+function pitch(formation, picks, { target = null, ratings = true, paint = (p) => kit(p.code), value = (p) => (ratings ? p.rating : p.shirt) } = {}) {
   let html = `<div class="pitch">${LINES}`;
   for (const pos of POSITIONS) {
     const n = FORMATIONS[formation][pos];
@@ -60,7 +62,7 @@ function pitch(formation, picks, { target = null, ratings = true, paint = (p) =>
       const at = `style="left:${x}%;top:${y}%${have[i] ? `;${paint(have[i])}` : ''}"`;
       if (have[i]) {
         const p = have[i];
-        html += `<div class="spot" ${at}><div class="magnet">${ratings ? p.rating : p.shirt}</div><span>${esc(shortName(p.name))}</span></div>`;
+        html += `<div class="spot" ${at}><div class="magnet">${value(p)}</div><span>${esc(shortName(p.name))}</span></div>`;
       } else {
         const next = target && target.pos === pos && i === have.length;
         html += `<div class="spot${next ? ' target' : ''}" ${at}><div class="empty"></div><span>${next ? `${esc(shortName(target.name))}?` : pos}</span></div>`;
@@ -106,7 +108,7 @@ const SCREENS = {
         ${going ? button('resume', `Carry on (${run().draft.picks.length === 11 ? 'tournament' : `pick ${run().draft.picks.length + 1} of 11`})`, 'go') : ''}
         ${button('start', going ? (confirmNew ? (run().result ? 'Tap again to end that run' : 'Tap again to bin that run') : 'New draft') : 'Start draft', going ? '' : 'go')}
         ${button('career', 'Career mode')}
-        <div class="pair">${button('records', 'Records', 'small')}${button('rules', 'How to play', 'small')}</div>
+        <div class="trio">${button('records', 'Records', 'small')}${button('stats', 'Stats', 'small')}${button('rules', 'How to play', 'small')}</div>
       </div>`;
   },
 
@@ -215,6 +217,21 @@ const SCREENS = {
       <h2 class="group">${h.length > RUNS_SHOWN ? `Last ${RUNS_SHOWN} runs` : 'Every run'}</h2>${runs.join('')}${CREDIT}</div>`;
   },
 
+  stats() {
+    const x = allTimeStats(save.history);
+    const top = `<header class="turf head"><div class="bar"><button type="button" class="link" data-act="home">Menu</button></div><h1 class="big page-title">Stats</h1></header>`;
+    if (!x) {
+      return `${top}<div class="scroll"><p class="empty-note">Nothing yet. Finish a run and it shows up here.</p></div>
+        <div class="actions">${button('home', 'Back to the menu', 'go')}</div>`;
+    }
+    return `${top}<div class="scroll">
+      <h2 class="group">Your all-time XI</h2>${allTimePanel(x.allTime)}
+      <h2 class="group">Lucky charms</h2>${charmPanel(x.charms)}
+      <h2 class="group">Best partnerships</h2>${partnerPanel(x.partnerships)}
+      <h2 class="group">Bogey team</h2>${opponentPanel(x.opponents)}
+      <h2 class="group">Formations and styles</h2>${setupPanel(save.history)}${CREDIT}</div>`;
+  },
+
   rules() {
     const shown = copyText ? `<textarea class="copy" readonly rows="8">${esc(copyText)}</textarea>` : '';
     return `<header class="turf head"><div class="bar"><button type="button" class="link" data-act="back">Back</button></div><h1 class="big page-title">How to play</h1></header>
@@ -253,6 +270,53 @@ function ratingPanel(history, s) {
     ${squad('Highest rated XI', s.highest)}${squad('Lowest rated XI', s.lowest)}`;
 }
 
+const percent = (v) => `${Math.round(100 * v)}%`;
+const table = (head, rows) => `<table class="stats"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('')}</table>`;
+const headline = (label, name, note) => `<div class="fact"><span>${label}</span><b>${name}</b><small>${note}</small></div>`;
+
+/** The XI on the pitch, showing points, with what earned them underneath. */
+function allTimePanel({ formation, xi }) {
+  const rows = [...xi].sort((a, b) => b.points - a.points).map((p) => [
+    `${esc(p.name)} <small>${p.pos}</small>`, p.runs, p.goals, p.assists, `<b>${p.points}</b>`]);
+  return `<div class="turf board">${pitch(formation, xi, { value: (p) => p.points })}</div>
+    <div class="pad"><p class="hint">Points from all your runs: ${POINTS.goal} a goal, ${POINTS.assist} an assist, ${POINTS.win} a win. A clean sheet is worth ${POINTS.cleanSheet.GK} to keepers and defenders and ${POINTS.cleanSheet.MF} to midfielders. Shown in ${formation}, the formation you use most.</p>
+    ${table(['Player', 'Picks', 'Goals', 'Assists', 'Points'], rows)}</div>`;
+}
+
+function charmPanel(charms) {
+  if (!charms.length) return `<div class="pad"><p class="hint">No lucky charm yet. It takes a player picked in at least ${CHARM_RUNS} runs who has won a World Cup with you.</p></div>`;
+  return `<div class="pad"><p class="hint">How often you win the World Cup with them in the XI. Players picked ${CHARM_RUNS} times or more.</p>
+    ${table(['Player', 'Picks', 'Cups', 'Win rate'], charms.map((c) => [esc(c.name), c.runs, c.cups, `<b>${percent(c.rate)}</b>`]))}</div>`;
+}
+
+function partnerPanel(pairs) {
+  if (!pairs.length) return '<div class="pad"><p class="hint">No assisted goals yet.</p></div>';
+  return `<div class="pad">${table(['Set up by → scored by', 'Goals'], pairs.map((p) => [`${esc(shortName(p.from))} → ${esc(shortName(p.to))}`, `<b>${p.goals}</b>`]))}</div>`;
+}
+
+function opponentPanel({ bogey, favourite, table: teams }) {
+  const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+  const bogeyNote = bogey && (bogey.knockouts ? `Knocked you out ${times(bogey.knockouts)}` : `Beaten you ${times(bogey.lost)}`);
+  const rows = teams.slice(0, OPPONENTS_SHOWN).map((t) => [esc(t.team), t.played, t.won, t.lost, t.knockouts]);
+  return `<div class="pad">${bogey ? headline('Your bogey team', esc(bogey.team), bogeyNote) : headline('Your bogey team', 'Nobody yet', 'You haven’t lost a match')}
+    ${favourite ? headline('You beat them most', esc(favourite.team), `Beaten ${times(favourite.won)}`) : ''}
+    ${table(['Met most', 'P', 'Won', 'Lost', 'Put you out'], rows)}</div>`;
+}
+
+const SPLITS = { formation: 'Formation', style: 'Style', both: 'Both' };
+
+function setupPanel(history) {
+  const tabs = Object.entries(SPLITS).map(([k, label]) =>
+    `<button type="button" class="chip${compared === k ? ' on' : ''}" data-act="compare" data-by="${k}" aria-pressed="${compared === k}">${label}</button>`);
+  const cap = (w) => w[0].toUpperCase() + w.slice(1);
+  const rows = winRates(history, compared).map((r) => [
+    compared === 'style' ? cap(r.name) : r.name, r.runs, r.cups, percent(r.cupRate), percent(r.matchRate)]);
+  return `<div class="tabs three">${tabs.join('')}</div><div class="pad">
+    ${table([SPLITS[compared === 'both' ? 'formation' : compared], 'Runs', 'Cups', 'Cup rate', 'Matches won'], rows)}
+    <p class="hint">Best cup rate first. A handful of runs can flatter a setup.</p></div>`;
+}
+
+const OPPONENTS_SHOWN = 10;
 const RUNS_SHOWN = 20;
 const RANKINGS = { goals: 'Goals', assists: 'Assists', runs: 'Most picked' };
 const COLUMNS = { goals: 'Goals', assists: 'Assists', runs: 'Picks' };
@@ -443,6 +507,8 @@ const ACTIONS = {
   home() { confirmNew = false; selected = null; clearNotes(); go('home'); },
   records() { clearNotes(); go('records'); },
   rank({ by }) { ranked = by; render(); },
+  stats() { clearNotes(); go('stats'); },
+  compare({ by }) { compared = by; render(); },
   open({ i }) { viewing = Number(i); tab = 'team'; clearNotes(); go('past'); },
   rules() { backTo = screen; clearNotes(); go('rules'); },
   back() { clearNotes(); go(backTo); },

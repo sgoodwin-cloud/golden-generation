@@ -16,7 +16,7 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | 2 – Playable prototype | Done 26 Dec 2026: Stuart played it and approved it |
 | 3 – Version 1 release | Done 27 Dec 2026: Stuart played a full run in airplane mode |
 | Career mode 1 – Player data | Done 27 Dec 2026: Stuart checked the ratings |
-| Career mode 2 – Career core (version 6) | Built, on a test branch and preview, waiting for Stuart to play it |
+| Career mode 2 – Career core (version 7; 6 is the achievements page) | Built, on a test branch and preview, waiting for Stuart to play it |
 | Career mode 3–4 – Growth, depth | Not started (design doc, "Progression mode") |
 
 Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golden-generation/
@@ -43,6 +43,7 @@ Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golde
 | `tools/build-icons.mjs` | `npm run icons`. |
 | `tools/playtest.mjs`, `tools/update-test.mjs`, `tools/serve.mjs` | Browser checks (`npm run playtest`, `npm run update-test`). |
 | `js/stats.js` | Figures for the end screen's Stats tab. |
+| `js/alltime.js` | The Stats page's figures, over every finished run. |
 | `js/labels.js` | Short names, result titles, country colours. |
 | `fonts/` | Archivo (SIL Open Font License), bundled. |
 | `browse.html`, `css/browse.css`, `js/browse.js` | The plain squad browser. |
@@ -61,6 +62,7 @@ Look C, "Tactics board". Home (setup) → squad just rolled → pitch and pick �
 - Records, run history and past runs are worked out from the stored runs, never stored themselves.
 - Records has player tables for goals, assists and most picked (times in a kicked-off XI), top 20 each, level players sharing a rank, and lists the last 20 runs. The limits are on screen only: every run is kept and counted.
 - A squad rating is the plain average of the XI's eleven ratings, shown to one decimal. Records has the average over all runs, after winning the World Cup and after not, and the highest and lowest rated XI (each opens its run; level XIs keep the earlier one). Each run in the list and its Stats tab show it too. It is worked out from stored runs, so runs played before version 4 count.
+- The Stats page (its own home-screen button) has five things, all worked out from stored runs: an all-time XI, lucky charms, partnerships, bogey team and win rates by formation, style or both. All-time XI points: 4 a goal, 3 an assist, 1 a match won, 4 a clean sheet for keepers and defenders, 1 for midfielders; shown in the most used formation. Lucky charms need 3 runs and a cup. The bogey team is by country across all its squads, most knock-outs first.
 - Preview: publish `index.html`, `css/game.css`, `js/`, `data/squads.json` and `fonts/` as they are; no build step.
 
 ## Releases
