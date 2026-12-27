@@ -9,6 +9,9 @@
     "test": "node --test",
     "calibrate": "node tools/calibrate.js",
     "build:browse": "node tools/build-browse.js",
+    "pl:collect": "node tools/pl/collect.js",
+    "pl:data": "node tools/pl/build.js",
+    "pl:browse": "node tools/build-browse.js pl",
     "icons": "node tools/build-icons.mjs",
     "playtest": "node tools/playtest.mjs",
     "update-test": "node tools/update-test.mjs"

@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 27 Dec 2026 (version 2: fair shoot-outs)
+Last updated: 27 Dec 2026 (career mode: player data)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -14,7 +14,9 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | --- | --- |
 | 1 – Data and engine | Done 26 Dec 2026: Stuart checked the ratings; 1954–1966 stays |
 | 2 – Playable prototype | Done 26 Dec 2026: Stuart played it and approved it |
-| 3 – Version 1 release | Built 26 Dec 2026. Done when installed on Stuart's iPhone and working with no signal |
+| 3 – Version 1 release | Done 27 Dec 2026: Stuart played a full run in airplane mode |
+| Career mode 1 – Player data | Built 27 Dec 2026, waiting for Stuart to check the ratings |
+| Career mode 2–4 – Career core, growth, depth | Not started (design doc, "Progression mode") |
 
 Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golden-generation/
 
@@ -99,3 +101,20 @@ Opponents are real squads' best elevens, drawn from stronger slices of all 432 a
 - Random picks miss their target: 68% go out in the group. Hitting 3% meant making players below 77 nearly identical, which would have made most picks meaningless.
 
 These figures are for the engine's own drafting bots; retune once the prototype has been played.
+
+## League player data (career mode)
+
+`npm run pl:collect` downloads Wikipedia's club season and player pages into `raw/` (about an hour the first time; it can be stopped and restarted) and writes `data/pl-stats.json`. `npm run pl:data` rates it into `data/pl.json`. Neither file is used by the game yet or cached for offline use. Ratings browser: `npm run pl:browse`, then publish `dist/pl.html`.
+
+| Path | What it is |
+| --- | --- |
+| `tools/pl/clubs.js` | Which clubs played each season, with their league record. |
+| `tools/pl/season.js`, `html.js` | Reads a season page. The columns that add up to the club's real league games and goals are the league ones. |
+| `tools/pl/player.js` | Infobox (position, birth year, spells) and career tables from a player's page. |
+| `tools/pl/collect.js` | Puts it together. |
+| `js/pl-ratings.js` | The rating formula: games, goals, league finish, goals conceded, Player of the Year, top scorer. Ranked within the position, on the World Cup curve. |
+| `data/pl-overrides.json` | Player of the Year list and hand-set ratings. |
+
+A row in `pl.json` is `[id, name, position, starts, subs, goals, rating, source, formula rating if hand-set]`. Source is `t` (the season page's table), `c` (the player's career table) or `e` (estimated: the spell's totals shared over its seasons, scaled so a squad fits one season).
+
+Known limits: some season tables count substitute appearances with starts, which flatters squad players a little; estimated seasons know nothing about that particular year; a few season tables give no usable goals, so they come from the player's page.

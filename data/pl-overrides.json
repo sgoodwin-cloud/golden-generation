@@ -1,0 +1,13 @@
+{
+"note": "Hand entries for Premier League ratings, for Stuart to review. playerOfTheYear is the PFA Players' Player of the Year and feeds the formula: [season start year, name]. players sets a rating outright: [season start year, name, rating].",
+"playerOfTheYear": [
+[1992, "Paul McGrath"], [1993, "Eric Cantona"], [1994, "Alan Shearer"], [1995, "Les Ferdinand"], [1996, "Alan Shearer"],
+[1997, "Dennis Bergkamp"], [1998, "David Ginola"], [1999, "Roy Keane"], [2000, "Teddy Sheringham"], [2001, "Ruud van Nistelrooy"],
+[2002, "Thierry Henry"], [2003, "Thierry Henry"], [2004, "John Terry"], [2005, "Steven Gerrard"], [2006, "Cristiano Ronaldo"],
+[2007, "Cristiano Ronaldo"], [2008, "Ryan Giggs"], [2009, "Wayne Rooney"], [2010, "Gareth Bale"], [2011, "Robin van Persie"],
+[2012, "Gareth Bale"], [2013, "Luis Suárez"], [2014, "Eden Hazard"], [2015, "Riyad Mahrez"], [2016, "N'Golo Kanté"],
+[2017, "Mohamed Salah"], [2018, "Virgil van Dijk"], [2019, "Kevin De Bruyne"], [2020, "Kevin De Bruyne"], [2021, "Mohamed Salah"],
+[2022, "Erling Haaland"], [2023, "Phil Foden"], [2024, "Mohamed Salah"]
+],
+"players": []
+}
