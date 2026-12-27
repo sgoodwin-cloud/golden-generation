@@ -10,10 +10,11 @@ import { runStats } from './stats.js';
 import { finishRun, matchesOf, records, ranking, goalsScored, squadRating } from './history.js';
 import { shareText } from './share.js';
 import { allTimeStats, winRates, POINTS, CHARM_RUNS } from './alltime.js';
+import { achievements, justEarned, earnedIn, TIERS, TIER_NAMES } from './achievements.js';
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
 
 // Bump together with VERSION in sw.js on every release.
-const APP_VERSION = '5';
+const APP_VERSION = '6';
 
 const app = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -29,6 +30,7 @@ let tab = 'team'; // which half of the end screen is showing
 let viewing = 0; // which past run is open
 let ranked = 'goals'; // which player table the records show
 let compared = 'formation'; // what the win rates are split by
+const expanded = new Set(); // achievements opened to show their lists
 let backTo = 'home'; // where the rules screen returns to
 let notice = ''; // one line of feedback under a button
 let copyText = ''; // shown to copy by hand when the phone won't share
@@ -106,7 +108,7 @@ const SCREENS = {
       <div class="actions">
         ${going ? button('resume', `Carry on (${run().draft.picks.length === 11 ? 'tournament' : `pick ${run().draft.picks.length + 1} of 11`})`, 'go') : ''}
         ${button('start', going ? (confirmNew ? (run().result ? 'Tap again to end that run' : 'Tap again to bin that run') : 'New draft') : 'Start draft', going ? '' : 'go')}
-        <div class="trio">${button('records', 'Records', 'small')}${button('stats', 'Stats', 'small')}${button('rules', 'How to play', 'small')}</div>
+        <div class="pair">${button('records', 'Records', 'small')}${button('stats', 'Stats', 'small')}${button('awards', 'Achievements', 'small')}${button('rules', 'How to play', 'small')}</div>
       </div>`;
   },
 
@@ -181,7 +183,7 @@ const SCREENS = {
   result() {
     const r = run();
     return endScreen(r.result, r.draft, `
-      <div class="actions two">${button('share', 'Share', '', 'data-of="live"')}${button('again', 'Play again', 'go')}</div>`, 'Menu', 'home');
+      <div class="actions two">${button('share', 'Share', '', 'data-of="live"')}${button('again', 'Play again', 'go')}</div>`, 'Menu', 'home', '', unlocked());
   },
 
   past() {
@@ -230,6 +232,17 @@ const SCREENS = {
       <h2 class="group">Formations and styles</h2>${setupPanel(save.history)}${CREDIT}</div>`;
   },
 
+  awards() {
+    const h = save.history;
+    const list = achievements(h, squads);
+    const got = list.filter((a) => a.earned).length;
+    const section = (group, title) => `<h2 class="group">${title}</h2>${list.filter((a) => a.group === group).map((a) => awardCard(a, h)).join('')}`;
+    return `<header class="turf head"><div class="bar"><button type="button" class="link" data-act="home">Menu</button><span>${got} of ${list.length} unlocked</span></div><h1 class="big page-title">Achievements</h1></header>
+      <div class="scroll">
+        ${section('collection', 'Collections')}${section('challenge', 'Single-run challenges')}${section('moment', 'Moments')}
+        <h2 class="group">Milestones</h2>${Object.keys(TIERS).map((k) => tierCard(k, list)).join('')}${CREDIT}</div>`;
+  },
+
   rules() {
     const shown = copyText ? `<textarea class="copy" readonly rows="8">${esc(copyText)}</textarea>` : '';
     return `<header class="turf head"><div class="bar"><button type="button" class="link" data-act="back">Back</button></div><h1 class="big page-title">How to play</h1></header>
@@ -266,6 +279,47 @@ function ratingPanel(history, s) {
     <span class="name">${label}<small>${resultTitle(r)} · ${date(r.at)}</small></span><span class="rating">${rated(squadRating(r.xi))}</span></button>`;
   return `<div class="pad"><table>${facts.map(([k, v]) => `<tr><td>${k}</td><td><b>${rated(v)}</b></td></tr>`).join('')}</table></div>
     ${squad('Highest rated XI', s.highest)}${squad('Lowest rated XI', s.lowest)}`;
+}
+
+/** One achievement. Collections open to show what's ticked off and what's missing. */
+function awardCard(a, history) {
+  const hidden = a.secret && !a.earned;
+  const when = a.earned ? `Unlocked ${date(a.earned.at)} · ${a.note || earnedIn(history, a)}` : hidden ? '' : a.note;
+  const head = `<span class="mark" aria-hidden="true">${a.earned ? '✓' : hidden ? '?' : ''}</span>
+    <span class="what"><b>${hidden ? 'Secret achievement' : a.title}</b>
+      <small>${hidden ? 'Unlock it to find out what it is.' : a.how}</small>
+      ${when ? `<small class="when">${esc(when)}</small>` : ''}
+      ${a.parts ? `${meter(a.have, a.total)}<small class="when">${a.have} of ${a.total} · ${expanded.has(a.id) ? 'Hide the list' : a.earned ? 'Show the list' : 'Show what’s missing'}</small>` : ''}</span>`;
+  const cls = `award${a.earned ? ' got' : ''}`;
+  if (!a.parts) return `<div class="${cls}">${head}<span class="sr">${a.earned ? 'Unlocked' : 'Locked'}</span></div>`;
+  const open = expanded.has(a.id);
+  const names = (items, ticked) => `<ul class="names${ticked ? ' ticked' : ''}">${items.map((x) =>
+    `<li>${ticked ? '✓ ' : ''}${esc(x.name)}${x.hint && !ticked ? ` <small>${x.hint}</small>` : ''}</li>`).join('')}</ul>`;
+  return `<button type="button" class="${cls}" data-act="expand" data-id="${a.id}" aria-expanded="${open}">${head}</button>${open ? `<div class="pad detail">${a.parts.map((p) => `
+    <h3>${p.label}: still needed (${p.missing.length})</h3>${p.missing.length ? names(p.missing, false) : '<p class="hint">None. All done.</p>'}
+    ${p.done.length ? `<h3>Done (${p.done.length})</h3>${names(p.done, true)}` : ''}`).join('')}</div>` : ''}`;
+}
+
+const meter = (have, total) => `<span class="meter" aria-hidden="true"><i style="width:${(100 * have) / total}%"></i></span>`;
+
+/** Bronze, silver and gold for one count, with the bar aimed at the next medal. */
+function tierCard(key, list) {
+  const medals = list.filter((a) => a.tier === key);
+  const next = medals.find((a) => !a.earned);
+  const last = medals[medals.length - 1];
+  const aim = next || last;
+  return `<div class="award${next ? '' : ' got'}"><span class="mark" aria-hidden="true">${next ? '' : '✓'}</span>
+    <span class="what"><b>${TIERS[key].title}</b>
+      <span class="medals">${medals.map((a, i) => `<span class="medal m${i}${a.earned ? ' on' : ''}">${a.earned ? '✓ ' : ''}${TIER_NAMES[i]} ${a.total}</span>`).join('')}</span>
+      ${meter(aim.have, aim.total)}
+      <small class="when">${aim.have} of ${aim.total} ${TIERS[key].unit}</small></span></div>`;
+}
+
+/** What the run just finished has unlocked. */
+function unlocked() {
+  const fresh = justEarned(achievements(save.history, squads), save.history);
+  if (!fresh.length) return '';
+  return `<button type="button" class="unlocked" data-act="awards"><b>${fresh.length === 1 ? 'Achievement' : `${fresh.length} achievements`} unlocked</b> ${fresh.map((a) => a.title).join(', ')}</button>`;
 }
 
 const percent = (v) => `${Math.round(100 * v)}%`;
@@ -332,7 +386,7 @@ function playerTable(players) {
 }
 
 /** The end of a run, whether it has just finished or is being looked back at. */
-function endScreen(res, d, actions, backLabel, backAct, when = '') {
+function endScreen(res, d, actions, backLabel, backAct, when = '', banner = '') {
   const goals = res.matches.reduce((sum, m) => sum + m.score[0], 0);
   const top = scorers(res.matches)[0];
   const fixtures = res.matches.map((m) => `<div class="fixture"><span class="stage">${m.stage}</span><span class="vs">${esc(m.opponent)}</span><span class="res wide">${m.score[0]}–${m.score[1]}${m.pens ? `<small>${m.pens[0]}–${m.pens[1]} pens</small>` : m.extraTime ? '<small>after extra time</small>' : ''}</span></div>`);
@@ -341,7 +395,7 @@ function endScreen(res, d, actions, backLabel, backAct, when = '') {
   return `<header class="plainhead"><div class="bar"><button type="button" class="link" data-act="${backAct}">${backLabel}</button><span>${when}</span></div>
       <h1 class="big result-title">${resultTitle(res)}</h1>
       <p class="summary">${count(res.wins, 'win', 'wins')}, ${shootouts ? `${count(shootouts, 'shoot-out win', 'shoot-out wins')}, ` : ''}${goals} scored, ${res.conceded} let in.${top ? ` Top scorer ${esc(shortName(top.name))}, ${top.goals}.` : ''}</p>
-      <p class="notice" role="status">${notice}</p></header>
+      <p class="notice" role="status">${notice}</p>${banner}</header>
     <div class="tabs">${['team', 'stats'].map((t) => `<button type="button" class="chip${tab === t ? ' on' : ''}" data-act="tab" data-tab="${t}" aria-pressed="${tab === t}">${t === 'team' ? 'Matches' : 'Stats'}</button>`).join('')}</div>
     <div class="scroll flush">${copyText ? `<textarea class="copy" readonly rows="8">${esc(copyText)}</textarea>` : ''}${tab === 'team' ? `<div class="turf board">${pitch(d.formation, d.picks)}</div>
       <div class="pad">${fixtures.join('')}${CREDIT}</div>` : `<div class="pad">${statsPanel(res, d)}${CREDIT}</div>`}</div>
@@ -507,6 +561,11 @@ const ACTIONS = {
   rank({ by }) { ranked = by; render(); },
   stats() { clearNotes(); go('stats'); },
   compare({ by }) { compared = by; render(); },
+  awards() { clearNotes(); go('awards'); },
+  expand({ id }) {
+    if (!expanded.delete(id)) expanded.add(id);
+    render();
+  },
   open({ i }) { viewing = Number(i); tab = 'team'; clearNotes(); go('past'); },
   rules() { backTo = screen; clearNotes(); go('rules'); },
   back() { clearNotes(); go(backTo); },

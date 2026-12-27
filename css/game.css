@@ -117,7 +117,7 @@ tr.you td { font-weight: 800; }
 .scroll .pitch { height: 300px; }
 
 /* Menu, records and rules */
-.trio { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .btn.small { min-height: 44px; font-size: 14px; font-stretch: 108%; border-color: var(--line); }
 .warn { font-size: 13px; font-weight: 700; padding: 12px 6px 0; }
 .page-title { font-size: 44px; }
@@ -131,3 +131,28 @@ tr.you td { font-weight: 800; }
 .copy { display: block; width: 100%; margin-top: 8px; font: 13px/1.4 Archivo, system-ui, sans-serif; border: 2px solid var(--line); border-radius: 6px; padding: 8px; user-select: text; -webkit-user-select: text; }
 header.plainhead .bar { min-height: 24px; color: var(--grey); }
 header.plainhead .bar .link { color: var(--ink); }
+
+/* Achievements */
+.award { position: relative; display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 6px; text-align: left; border-bottom: 1px solid var(--line); }
+.award .mark { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 2px dashed var(--grey); color: var(--grey); font-weight: 900; }
+.award.got .mark { border: 2px solid var(--ink); background: var(--yellow); color: var(--ink); }
+.award .what { flex: 1; min-width: 0; }
+.award b { display: block; font-size: 17px; line-height: 1.2; }
+.award small { display: block; font-size: 13px; line-height: 1.35; color: var(--grey); padding-top: 2px; }
+.award .when { font-weight: 700; color: var(--ink); padding-top: 4px; }
+.meter { display: block; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--turf); }
+.medals { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.medal { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 12px; border: 2px dashed var(--line); color: var(--grey); }
+.medal.on { border-style: solid; border-color: var(--ink); color: var(--ink); }
+.medal.on.m0 { background: #E8B48A; }
+.medal.on.m1 { background: #D5DBE0; }
+.medal.on.m2 { background: var(--yellow); }
+.detail { padding: 0 6px 12px; border-bottom: 2px solid var(--ink); }
+.detail h3 { font-size: 13px; padding: 12px 0 6px; }
+.names { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.names li { font-size: 13px; font-weight: 700; padding: 4px 8px; border: 2px solid var(--ink); border-radius: 4px; }
+.names li small { font-weight: 500; color: var(--grey); }
+.names.ticked li { border-color: var(--line); color: var(--grey); font-weight: 600; }
+.unlocked { display: block; width: 100%; margin-top: 8px; padding: 8px 10px; text-align: left; font-size: 14px; line-height: 1.35; background: var(--yellow); border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

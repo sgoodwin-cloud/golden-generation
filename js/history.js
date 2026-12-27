@@ -2,6 +2,8 @@
 // No screen code. A record holds only what can't be worked out again: your XI,
 // each scoreline and your goals.
 
+import { REROLLS } from './draft.js';
+
 /** A run that has been kicked off, as a compact record. */
 export function toRecord(run, at) {
   const d = run.draft;
@@ -12,6 +14,8 @@ export function toRecord(run, at) {
     mode: run.mode,
     formation: d.formation,
     style: d.style,
+    // Extra rolls used. Older records don't have it; see rerollsUsed().
+    ...(d.rerolls !== undefined && { rerolls: REROLLS - d.rerolls }),
     xi: d.picks.map(({ id, name, pos, shirt, rating, code, team, year }) => ({ id, name, pos, shirt, rating, code, team, year })),
     matches: res.matches.map((m) => ({
       stage: m.stage,
