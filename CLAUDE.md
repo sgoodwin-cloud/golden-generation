@@ -6,8 +6,8 @@ Before each feature or milestone, check the App Development Best Practice playbo
 
 ## Rules for this repo
 
-- All randomness goes through `js/rng.js`. Never call `Math.random()` in `js/`.
-- Engine files in `js/` have no screen code so they run in Node. Screen code is `js/app.js` (the game, `index.html`), `js/browse.js` (the squad browser, `browse.html`) and `js/pl-browse.js` (the league player browser, `pl.html`) only.
+- All randomness goes through `js/rng.js`. Never call `Math.random()` in `js/`; new run and career seeds come from `crypto`.
+- Engine files in `js/` have no screen code so they run in Node. Screen code is `js/app.js` and `js/career-app.js` (the game, `index.html`), `js/browse.js` (the squad browser, `browse.html`) and `js/pl-browse.js` (the league player browser, `pl.html`) only.
 - `data/squads.json` is built, never edited: change `js/ratings.js` or `data/overrides.json`, then `npm run data`. It is CC BY-SA 4.0 (`data/LICENSE.md`), and any screen showing the data credits Joshua C. Fjelstul, links the database and licence, and says what changed.
 - `data/pl-stats.json` and `data/pl.json` are built too (`npm run pl:collect`, then `npm run pl:data`): change `tools/pl/`, `js/pl-ratings.js` or `data/pl-overrides.json`. Same licence and credit rules, adding Wikipedia. The Premier League's name and club badges stay off every screen.
 - No official tournament logos, team badges or player photos.

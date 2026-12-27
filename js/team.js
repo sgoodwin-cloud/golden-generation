@@ -33,14 +33,17 @@ export const effective = (r) => (r >= STRENGTH.knee ? r : STRENGTH.knee - (STREN
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
-/** xi: players who each fill one slot of the formation, matched on p.pos. */
-export function strength(xi, formation, style = 'balanced') {
+/**
+ * xi: players who each fill one slot of the formation, matched on p.pos.
+ * `rate` says what a rating is worth: career mode counts gaps differently.
+ */
+export function strength(xi, formation, style = 'balanced', rate = effective) {
   const shape = FORMATIONS[formation];
   const line = {};
   for (const pos of POSITIONS) {
     const players = xi.filter((p) => p.pos === pos);
     if (players.length !== shape[pos]) throw new Error(`${formation} needs ${shape[pos]} ${pos}`);
-    line[pos] = mean(players.map((p) => effective(p.rating)));
+    line[pos] = mean(players.map((p) => rate(p.rating)));
   }
   const tilt = STYLES[style];
   return {

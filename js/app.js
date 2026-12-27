@@ -9,10 +9,11 @@ import { loadSave, writeSave } from './save.js';
 import { runStats } from './stats.js';
 import { finishRun, matchesOf, records, ranking, goalsScored, squadRating } from './history.js';
 import { shareText } from './share.js';
+import { careerMode } from './career-app.js';
 import { shortName, kit, resultTitle, scorers, POSITION_NAMES, POSITION_NAME } from './labels.js';
 
 // Bump together with VERSION in sw.js on every release.
-const APP_VERSION = '4';
+const APP_VERSION = '6';
 
 const app = document.getElementById('app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -47,7 +48,7 @@ const LINES = '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio
 const DEPTH = { GK: 90, DF: 70, MF: 44, FW: 16 };
 
 /** The formation on a pitch: picks as magnets, the rest as dashed rings. */
-function pitch(formation, picks, { target = null, ratings = true } = {}) {
+function pitch(formation, picks, { target = null, ratings = true, paint = (p) => kit(p.code) } = {}) {
   let html = `<div class="pitch">${LINES}`;
   for (const pos of POSITIONS) {
     const n = FORMATIONS[formation][pos];
@@ -56,7 +57,7 @@ function pitch(formation, picks, { target = null, ratings = true } = {}) {
       // Spread the line, with the wide players a little deeper or higher.
       const x = n === 1 ? 50 : n === 2 ? 35 + i * 30 : 10 + (i * 80) / (n - 1);
       const y = DEPTH[pos] + (n > 2 && (i === 0 || i === n - 1) ? (pos === 'FW' ? 4 : -3) : 0);
-      const at = `style="left:${x}%;top:${y}%${have[i] ? `;${kit(have[i].code)}` : ''}"`;
+      const at = `style="left:${x}%;top:${y}%${have[i] ? `;${paint(have[i])}` : ''}"`;
       if (have[i]) {
         const p = have[i];
         html += `<div class="spot" ${at}><div class="magnet">${ratings ? p.rating : p.shirt}</div><span>${esc(shortName(p.name))}</span></div>`;
@@ -104,6 +105,7 @@ const SCREENS = {
       <div class="actions">
         ${going ? button('resume', `Carry on (${run().draft.picks.length === 11 ? 'tournament' : `pick ${run().draft.picks.length + 1} of 11`})`, 'go') : ''}
         ${button('start', going ? (confirmNew ? (run().result ? 'Tap again to end that run' : 'Tap again to bin that run') : 'New draft') : 'Start draft', going ? '' : 'go')}
+        ${button('career', 'Career mode')}
         <div class="pair">${button('records', 'Records', 'small')}${button('rules', 'How to play', 'small')}</div>
       </div>`;
   },
@@ -510,6 +512,10 @@ const ACTIONS = {
     startDraft();
   },
 };
+
+const mode = careerMode({ app, storage, esc, button, pitch, go, render, still, keepFailed: () => saveFailed });
+Object.assign(SCREENS, mode.screens);
+Object.assign(ACTIONS, mode.actions);
 
 app.addEventListener('click', (e) => {
   const target = e.target.closest('[data-act]');

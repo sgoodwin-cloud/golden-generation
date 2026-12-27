@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 27 Dec 2026 (career mode: player data)
+Last updated: 28 Dec 2026 (career mode: career core, not yet released)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -15,8 +15,9 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | 1 – Data and engine | Done 26 Dec 2026: Stuart checked the ratings; 1954–1966 stays |
 | 2 – Playable prototype | Done 26 Dec 2026: Stuart played it and approved it |
 | 3 – Version 1 release | Done 27 Dec 2026: Stuart played a full run in airplane mode |
-| Career mode 1 – Player data | Built 27 Dec 2026, waiting for Stuart to check the ratings |
-| Career mode 2–4 – Career core, growth, depth | Not started (design doc, "Progression mode") |
+| Career mode 1 – Player data | Done 27 Dec 2026: Stuart checked the ratings |
+| Career mode 2 – Career core (version 6) | Built, on a test branch and preview, waiting for Stuart to play it |
+| Career mode 3–4 – Growth, depth | Not started (design doc, "Progression mode") |
 
 Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golden-generation/
 
@@ -104,9 +105,26 @@ Opponents are real squads' best elevens, drawn from stronger slices of all 432 a
 
 These figures are for the engine's own drafting bots; retune once the prototype has been played.
 
+## Career mode
+
+Three slots. Name a club, draft eleven players rated 72 or lower from rolled club seasons, then play seven-match seasons: eight clubs, everyone once, top two up and bottom two down across four divisions. A win offers one of three of the beaten side's players, for a fee and within a weekly wage budget. Selling returns half the fee. Winning the top division is the title; play carries on.
+
+| Path | What it is |
+| --- | --- |
+| `js/career.js` | The rules: draft, season, table, offers, wages, promotion. `RULES` holds every number. |
+| `js/career-save.js` | The three slots, under their own storage key, so quick play's save and records are untouched. |
+| `js/career-app.js` | The screens. `js/app.js` hands it the shared pieces. |
+| `js/pl-squads.js` | Reads `data/pl.json`. |
+| `tools/career-bot.js`, `tools/career-sim.js` | `npm run career-sim`: careers played by a bot, to set the numbers. |
+
+- Every random choice follows from the career's seed, so closing the app can't reroll a result or an offer. A match is played and saved before it is shown.
+- Rivals are real club seasons drawn from a slice of all 686 by the strength of their best eleven; none shares a player with your squad when the season starts.
+- Career mode counts every rating point in full. Quick play softens ratings below 76, which made signings in the lower divisions hard to feel.
+- Balance (200 careers): a bot that always takes the best wins the title in a median of 12 seasons (10th to 90th: 8 to 17); one that drafts loosely and signs half the time, 22. Growth (milestone 3) will make it quicker, so retune then.
+
 ## League player data (career mode)
 
-`npm run pl:collect` downloads Wikipedia's club season and player pages into `raw/` (about an hour the first time; it can be stopped and restarted) and writes `data/pl-stats.json`. `npm run pl:data` rates it into `data/pl.json`. Neither file is used by the game yet or cached for offline use. Ratings browser: `npm run pl:browse`, then publish `dist/pl.html`.
+`npm run pl:collect` downloads Wikipedia's club season and player pages into `raw/` (about an hour the first time; it can be stopped and restarted) and writes `data/pl-stats.json`. `npm run pl:data` rates it into `data/pl.json`. The game uses `pl.json` (career mode) and caches it for offline use. Ratings browser: `npm run pl:browse`, then publish `dist/pl.html`.
 
 | Path | What it is |
 | --- | --- |

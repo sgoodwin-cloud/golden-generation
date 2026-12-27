@@ -8,6 +8,7 @@
     "data": "node tools/build-data.js",
     "test": "node --test",
     "calibrate": "node tools/calibrate.js",
+    "career-sim": "node tools/career-sim.js",
     "build:browse": "node tools/build-browse.js",
     "pl:collect": "node tools/pl/collect.js",
     "pl:data": "node tools/pl/build.js",

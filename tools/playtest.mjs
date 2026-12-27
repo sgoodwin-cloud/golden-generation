@@ -47,9 +47,58 @@ async function fullRun(label) {
   await shot(`${label}-result`);
 }
 
+async function careerRun(label) {
+  await act('career');
+  await shot(`${label}-career-slots`);
+  await page.locator('[data-act="c-new"]').first().click();
+  await page.fill('#club-name', 'Kemptown Wanderers');
+  await shot(`${label}-career-setup`);
+  await act('c-create');
+  for (let n = 0; n < 11; n++) {
+    await page.locator('[data-act="c-choose"]').first().click();
+    if (n === 7) await shot(`${label}-career-draft`);
+    await act('c-add');
+  }
+  await shot(`${label}-career-club`);
+  await page.click('.actions [data-act="c-team"]');
+  await page.locator('[data-act="c-formation"]:not([disabled])').first().click();
+  await act('c-best');
+  await shot(`${label}-career-team`);
+  await page.click('.actions [data-act="c-club"]');
+  let signedOne = false;
+  for (let n = 0; n < 7; n++) {
+    await act('c-play');
+    if (n === 0) await shot(`${label}-career-match`);
+    await act('c-on');
+    if (await page.locator('[data-act="c-sign"]').count()) {
+      await page.locator('[data-act="c-mark"]').first().click();
+      if (!signedOne) await shot(`${label}-career-offer`);
+      if (await page.locator('[data-act="c-sign"]:not([disabled])').count()) { await act('c-sign'); signedOne = true; }
+      else await act('c-pass');
+    }
+  }
+  await shot(`${label}-career-season-end`);
+  await page.click('.actions [data-act="c-squad"]');
+  await page.locator('[data-act="c-mark"]').first().click();
+  await shot(`${label}-career-squad`);
+  await page.click('.bar [data-act="c-club"]');
+  await act('c-season');
+  await page.reload();
+  await page.waitForSelector('[data-act="career"]');
+  await act('career');
+  await page.locator('[data-act="c-open"]').first().click();
+  assert.match(await page.locator('.bar').innerText(), /Season 2/);
+  await page.click('.bar [data-act="career"]');
+  await act('c-delete');
+  await act('c-delete');
+  assert.equal(await page.locator('[data-act="c-open"]').count(), 0);
+  await act('home');
+}
+
 await page.goto(server.url);
 await page.waitForSelector('[data-act="start"]');
 await shot('home');
+await careerRun('first');
 await act('rules');
 await shot('rules');
 await act('checkupdate');
@@ -74,6 +123,7 @@ await page.waitForSelector('[data-act="start"]');
 assert.equal(await page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('16px Archivo'))), true);
 await fullRun('offline');
 await act('home');
+await careerRun('offline');
 await act('records');
 const runRows = page.locator('[data-act="open"]').filter({ hasText: 'let in' });
 assert.equal(await runRows.count(), 2);
