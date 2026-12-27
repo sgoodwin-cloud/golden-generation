@@ -80,6 +80,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* Match and result */
 .tabs { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 16px 8px; }
 .tabs .chip { min-height: 36px; }
+.tabs.three { grid-template-columns: repeat(3, 1fr); padding: 8px 10px 0; }
+.ranking { font-variant-numeric: tabular-nums; margin-top: 4px; }
+.ranking th:nth-child(2), .ranking td:nth-child(2) { text-align: left; width: 100%; }
+.ranking td:first-child { color: var(--grey); width: 26px; }
+.ranking td:nth-child(3) { font-weight: 800; }
 td small { color: var(--grey); font-size: 11px; font-weight: 400; }
 .score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding-top: 14px; text-align: center; }
 .score .team { font-weight: 800; font-size: 17px; line-height: 1.15; }

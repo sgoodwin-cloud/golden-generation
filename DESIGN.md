@@ -58,6 +58,8 @@ Look C, "Tactics board". Home (setup) → squad just rolled → pitch and pick �
 - The tournament is played in full at kick-off and stored in the save, then revealed match by match, so an engine update can't rewrite a run in progress.
 - Saved in `localStorage`. A finished run is under 4 KB, so there is room for over a thousand. A run counts once it has kicked off, even if the player leaves before the last match.
 - Records, run history and past runs are worked out from the stored runs, never stored themselves.
+- Records has player tables for goals, assists and most picked (times in a kicked-off XI), top 20 each, level players sharing a rank, and lists the last 20 runs. The limits are on screen only: every run is kept and counted.
+- A squad rating is the plain average of the XI's eleven ratings, shown to one decimal. Records has the average over all runs, after winning the World Cup and after not, and the highest and lowest rated XI (each opens its run; level XIs keep the earlier one). Each run in the list and its Stats tab show it too. It is worked out from stored runs, so runs played before version 4 count.
 - Preview: publish `index.html`, `css/game.css`, `js/`, `data/squads.json` and `fonts/` as they are; no build step.
 
 ## Releases
