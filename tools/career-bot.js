@@ -21,7 +21,7 @@ function signBest(c, squads) {
     // Or the man he replaces, if the wage budget is what stops it.
     if (why === 'Over the wage budget'
       && career.wageBill(c) - career.wage(mine[0].rating) + career.wage(p.rating) <= career.wageCap(c)
-      && career.fee(p.rating) <= c.bank + career.salePrice(mine[0].rating)
+      && career.feeFor(c, p.rating) <= c.bank + career.salePrice(mine[0].rating)
       && c.squad.length > 11) {
       if (career.canRelease(c, mine[0].id)) career.release(c, mine[0].id);
       why = career.blocked(c, p);
@@ -32,7 +32,7 @@ function signBest(c, squads) {
 
 function pickTrainees(c, squads) {
   const room = (p) => career.potential(squads, p) - p.rating;
-  c.focus = [...career.lineup(c)].sort((a, b) => room(b) - room(a)).slice(0, 3).map((p) => p.id);
+  c.focus = [...career.lineup(c)].sort((a, b) => room(b) - room(a)).filter((p) => !p.loan).slice(0, career.focusPlaces(c)).map((p) => p.id);
 }
 
 export function playCareer(squads, seed, skill, seasons = 30) {
@@ -54,6 +54,9 @@ export function playCareer(squads, seed, skill, seasons = 30) {
           if (career.upgradeCost(c, key) !== null && career.upgradeCost(c, key) <= c.bank - 250) career.buyUpgrade(c, key);
         }
       }
+      const options = c.perkOffer.keys;
+      const liked = ['loan', 'midfield', 'attack', 'defence', 'wages', 'keeper', 'dressing', 'academy', 'fees'];
+      career.choosePerk(c, skill === 'sharp' ? liked.find((k) => options.includes(k)) : rng.pick(options));
       career.nextSeason(c, squads);
       if (skill === 'sharp') pickTrainees(c, squads);
     }

@@ -17,9 +17,9 @@ export const RULES = {
   // from (0 weakest, 1 best), the wage cap, and the money on offer.
   divisions: {
     4: { band: [0, 0.08], cap: 170, win: 100, season: 200 },
-    3: { band: [0.1, 0.35], cap: 300, win: 160, season: 400 },
-    2: { band: [0.35, 0.7], cap: 500, win: 300, season: 800 },
-    1: { band: [0.7, 1], cap: 800, win: 500, season: 1600 },
+    3: { band: [0.15, 0.45], cap: 300, win: 160, season: 400 },
+    2: { band: [0.5, 0.85], cap: 500, win: 300, season: 800 },
+    1: { band: [0.86, 1], cap: 800, win: 500, season: 1600 },
   },
   feePerWage: 25,
   // Training, at the end of each season. A player never goes past his best
@@ -28,6 +28,25 @@ export const RULES = {
   // Upgrades, bought between seasons: the price of each level in turn.
   upgradeCosts: [300, 900, 2000],
   stadiumBoost: 0.2, // more prize money per stadium level
+  // Links: what a team-mate in the XI adds to a player's rating, and the most
+  // one player can gain from them.
+  links: { season: 2, club: 1, max: 3 },
+  // The loan perk brings someone this much better than your best player.
+  loan: { from: 3, to: 8, ceiling: 92 },
+};
+
+// One is picked each summer, from three. They last for the rest of the career,
+// except the loan. `most` is how many times one can be taken.
+export const PERKS = {
+  attack: { name: 'Shooting coach', gives: '+1 attack.', most: 2 },
+  defence: { name: 'Back-line coach', gives: '+1 defence.', most: 2 },
+  keeper: { name: 'Keeper coach', gives: '+2 in goal.', most: 2 },
+  midfield: { name: 'Engine room', gives: '+1 midfield.', most: 2 },
+  wages: { name: 'Bigger budget', gives: 'Wage budget 10% higher.', most: 2 },
+  fees: { name: 'Shrewd chairman', gives: 'Transfer fees 20% lower.', most: 2 },
+  academy: { name: 'Academy coach', gives: 'One more extra-training place.', most: 2 },
+  dressing: { name: 'Tight dressing room', gives: 'Links count double.', most: 1 },
+  loan: { name: 'Season-long loan', gives: 'A better player for one season, with no fee or wage.', most: Infinity },
 };
 
 export const UPGRADES = {
@@ -87,7 +106,7 @@ export function trainingGain(c, squads, p) {
 /** Choose, or drop, a player for extra training. */
 export function toggleFocus(c, id) {
   if (c.focus.includes(id)) c.focus = c.focus.filter((x) => x !== id);
-  else if (c.focus.length < RULES.train.focusPlayers && c.squad.some((p) => p.id === id)) c.focus.push(id);
+  else if (c.focus.length < focusPlaces(c) && c.squad.some((p) => p.id === id && !p.loan)) c.focus.push(id);
   else throw new Error('No extra training places left');
   return c;
 }
@@ -100,6 +119,7 @@ export function newCareer({ name, colours, formation, seed }) {
     draft: { current: null, rerolls: RULES.draftRerolls, rngState: hashSeed('career-draft', seed) },
     league: null, last: null, offer: null, history: [],
     upgrades: noUpgrades(), focus: [], trained: [],
+    perks: [], perkOffer: null, perkSeason: 0, loan: null,
   };
 }
 
@@ -230,7 +250,32 @@ export function nextRival(c, squads) {
   return rival(c, squads, a === 0 ? b : a);
 }
 
-export const yourStrength = (c) => strength(lineup(c), c.tactics.formation, c.tactics.style, worth);
+/** What each player in the XI gains from team-mates alongside him. */
+export function linkBonus(c, xi = lineup(c)) {
+  const { season, club, max } = RULES.links;
+  const double = perkCount(c, 'dressing') ? 2 : 1;
+  return new Map(xi.map((p) => {
+    const sum = xi.reduce((n, q) => n + (q === p || q.team !== p.team ? 0 : q.year === p.year ? season : club), 0);
+    return [p.id, Math.min(max, sum) * double];
+  }));
+}
+
+/** The XI as it plays: ratings with links added. */
+function playing(c) {
+  const xi = lineup(c);
+  const bonus = linkBonus(c, xi);
+  return xi.map((p) => ({ ...p, rating: p.rating + bonus.get(p.id) }));
+}
+
+export function yourStrength(c, xi = playing(c)) {
+  const s = strength(xi, c.tactics.formation, c.tactics.style, worth);
+  return {
+    gk: s.gk + 2 * perkCount(c, 'keeper'),
+    def: s.def + perkCount(c, 'defence'),
+    mid: s.mid + perkCount(c, 'midfield'),
+    att: s.att + perkCount(c, 'attack'),
+  };
+}
 
 export function table(c, squads) {
   const rows = Array.from({ length: RULES.teams }, (_, n) => ({
@@ -271,7 +316,8 @@ export function playRound(c, squads) {
   if (c.phase !== 'season') throw new Error('No match to play');
   const round = c.league.round;
   const xi = lineup(c);
-  const me = { name: c.name, xi, strength: yourStrength(c) };
+  const on = playing(c);
+  const me = { name: c.name, xi: on, strength: yourStrength(c, on) };
   let mine = null;
   fixtures(round).forEach(([a, b], i) => {
     const sides = [a, b].map((n) => (n ? rival(c, squads, n) : me));
@@ -320,7 +366,51 @@ function endSeason(c, squads) {
     top: top?.goals ? { name: top.name, goals: top.goals } : null,
   });
   c.phase = 'ended';
+  sendLoanBack(c);
   train(c, squads);
+  offerPerks(c, squads);
+}
+
+function sendLoanBack(c) {
+  if (!c.squad.some((p) => p.loan)) return;
+  c.squad = c.squad.filter((p) => !p.loan);
+  c.tactics.xi = c.tactics.xi.filter((id) => c.squad.some((p) => p.id === id));
+  const can = formationsFor(c.squad);
+  if (!can.includes(c.tactics.formation)) setFormation(c, can[0]);
+}
+
+/** Someone a step better than anyone you have, borrowed for a season. */
+function loanCandidate(c, squads, rng) {
+  const { from, to, ceiling } = RULES.loan;
+  const best = Math.max(...c.squad.map((p) => p.rating));
+  const low = Math.min(best + from, ceiling - 2);
+  const high = Math.min(best + to, ceiling);
+  // Nobody you have, or can still sign from the season’s last win.
+  const yours = new Set([...c.squad.map((p) => p.id), ...(c.offer?.ids || [])]);
+  const pool = squads.flatMap((s) => s.players
+    .filter((p) => p.rating >= low && p.rating <= high && !yours.has(p.id))
+    .map((p) => signed(p, s)));
+  return pool.length ? rng.pick(pool) : null;
+}
+
+/** Three perks to choose between, fixed once a season has ended. */
+export function offerPerks(c, squads) {
+  if (c.phase !== 'ended' || c.perkSeason === c.season || c.perkOffer) return c;
+  const rng = makeRng(hashSeed('career-perks', c.seed, c.season));
+  const loan = loanCandidate(c, squads, rng);
+  const keys = Object.keys(PERKS).filter((k) => perkCount(c, k) < PERKS[k].most && (k !== 'loan' || loan));
+  const three = rng.shuffle(keys).slice(0, 3);
+  c.perkOffer = { keys: three, loan: three.includes('loan') ? loan : null };
+  return c;
+}
+
+export function choosePerk(c, key) {
+  if (!c.perkOffer?.keys.includes(key)) throw new Error('That perk isn’t on offer');
+  if (key === 'loan') c.loan = { ...c.perkOffer.loan, loan: true };
+  else c.perks.push(key);
+  c.perkOffer = null;
+  c.perkSeason = c.season;
+  return c;
 }
 
 const prizeMoney = (c, base) => Math.round(base * (1 + RULES.stadiumBoost * c.upgrades.stadium));
@@ -350,10 +440,15 @@ export function buyUpgrade(c, key) {
 
 export function nextSeason(c, squads) {
   if (c.phase !== 'ended') throw new Error('The season isn’t over');
+  if (c.perkSeason !== c.season) throw new Error('Pick a perk first');
   const { outcome } = c.history[c.history.length - 1];
   if (outcome === 'up') c.division--;
   if (outcome === 'down') c.division++;
   c.season++;
+  if (c.loan) {
+    join(c, c.loan);
+    c.loan = null;
+  }
   // Last season's offer doesn't carry over, and nor does the old table.
   return startSeason(c, squads);
 }
@@ -361,33 +456,44 @@ export function nextSeason(c, squads) {
 // ---------- Signing and selling ----------
 
 /** A player keeps the wage he signed for, however good training makes him. */
-export const wageOf = (p) => wage(p.signedAt);
+export const wageOf = (p) => (p.loan ? 0 : wage(p.signedAt));
 export const wageBill = (c) => c.squad.reduce((sum, p) => sum + wageOf(p), 0);
-export const wageCap = (c) => RULES.divisions[c.division].cap;
+export const wageCap = (c) => Math.round(RULES.divisions[c.division].cap * (1 + 0.1 * perkCount(c, 'wages')));
+export const feeFor = (c, rating) => Math.round(fee(rating) * (1 - 0.2 * perkCount(c, 'fees')));
+export const perkCount = (c, key) => c.perks.filter((k) => k === key).length;
+export const focusPlaces = (c) => RULES.train.focusPlayers + perkCount(c, 'academy');
 
 /** Why a player can't be signed, or null if he can. */
 export function blocked(c, player) {
   if (c.squad.some((p) => p.id === player.id)) return 'Already yours';
-  if (c.squad.length >= RULES.squadMax) return 'Squad is full';
-  if (fee(player.rating) > c.bank) return 'Not enough in the bank';
+  if (c.squad.filter((p) => !p.loan).length >= RULES.squadMax) return 'Squad is full';
+  if (feeFor(c, player.rating) > c.bank) return 'Not enough in the bank';
   if (wageBill(c) + wage(player.rating) > wageCap(c)) return 'Over the wage budget';
   return null;
+}
+
+/** A new player goes straight into the team if he's better than whoever he would replace. */
+function join(c, player) {
+  // Settle the XI first, so the newcomer can't slip into a gap before the swap.
+  c.tactics.xi = lineup(c).map((p) => p.id);
+  const weakest = lineup(c).filter((p) => p.pos === player.pos).sort((a, b) => a.rating - b.rating)[0];
+  c.squad.push(player);
+  if (weakest && player.rating > weakest.rating) swap(c, weakest.id, player.id);
 }
 
 export function sign(c, squads, id) {
   const player = offered(c, squads).find((p) => p.id === id);
   if (!player || blocked(c, player)) throw new Error('That player can’t be signed');
-  const weakest = lineup(c).filter((p) => p.pos === player.pos).sort((a, b) => a.rating - b.rating)[0];
-  c.bank -= fee(player.rating);
-  c.squad.push(signed(player, player));
-  // Straight into the team if he's better than whoever he would replace.
-  if (weakest && player.rating > weakest.rating) swap(c, weakest.id, player.id);
+  c.bank -= feeFor(c, player.rating);
+  join(c, signed(player, player));
   c.offer = null;
   return c;
 }
 
 export function canRelease(c, id) {
-  const left = c.squad.filter((p) => p.id !== id);
+  // A loan player goes back, so he can't be what keeps the side together.
+  if (c.squad.some((p) => p.id === id && p.loan)) return false;
+  const left = c.squad.filter((p) => p.id !== id && !p.loan);
   return left.length >= 11 && formationsFor(left).length > 0;
 }
 

@@ -62,6 +62,8 @@ test('a season has seven rounds, a full table and a result', () => {
   assert.equal(c.squad.reduce((a, p) => a + p.apps, 0), 77);
   assert.equal(c.squad.reduce((a, p) => a + p.goals, 0), c.history[0].gf);
   assert.throws(() => career.playRound(c, squads));
+  assert.throws(() => career.nextSeason(c, squads), /perk/);
+  career.choosePerk(c, c.perkOffer.keys[0]);
   career.nextSeason(c, squads);
   assert.equal(c.season, 2);
   assert.equal(c.phase, 'season');
@@ -156,6 +158,7 @@ test('upgrades are bought between seasons and do what they say', () => {
   for (let i = 0; i < 2; i++) career.buyUpgrade(c, 'scouting');
   assert.equal(career.upgradeCost(c, 'scouting'), null);
   assert.throws(() => career.buyUpgrade(c, 'scouting'));
+  career.choosePerk(c, c.perkOffer.keys[0]);
   career.nextSeason(c, squads);
   while (!c.offer && c.phase === 'season') career.playRound(c, squads);
   if (c.offer) assert.equal(career.offered(c, squads).length, 6);
@@ -166,13 +169,63 @@ test('a version 1 career is upgraded, not wiped', () => {
   career.playRound(c, squads);
   career.playRound(c, squads);
   const old = copy(c);
-  for (const k of ['upgrades', 'focus', 'trained']) delete old[k];
+  for (const k of ['upgrades', 'focus', 'trained', 'perks', 'perkOffer', 'perkSeason', 'loan']) delete old[k];
   for (const p of old.squad) { delete p.signedAt; delete p.seasonApps; }
   const up = migrateCareers({ v: 1, slots: [old, null, null] });
-  assert.equal(up.v, 2);
+  assert.equal(up.v, 3);
   assert.equal(up.slots[0].squad.find((p) => p.apps === 2).seasonApps, 2);
   assert.equal(career.wageBill(up.slots[0]), career.wageBill(c));
   career.playRound(up.slots[0], squads);
+});
+
+test('team-mates link, more from the same season, up to the limit', () => {
+  const c = drafted();
+  const at = (team, year, i) => Object.assign(c.squad[i], { team, year });
+  c.squad.forEach((p, i) => at(`Club ${i}`, 2000, i));
+  assert.ok([...career.linkBonus(c).values()].every((v) => v === 0));
+  const plain = career.yourStrength(c);
+  const [a, b, d] = career.lineup(c).filter((p) => p.pos === 'MF');
+  Object.assign(a, { team: 'X', year: 2000 });
+  Object.assign(b, { team: 'X', year: 2000 });
+  Object.assign(d, { team: 'X', year: 2005 });
+  const links = career.linkBonus(c);
+  assert.deepEqual([a, b, d].map((p) => links.get(p.id)), [3, 3, 2]);
+  assert.ok(career.yourStrength(c).mid > plain.mid);
+  c.perks.push('dressing');
+  assert.equal(career.linkBonus(c).get(a.id), 6);
+});
+
+test('perks last and change what they say they change', () => {
+  const c = drafted();
+  const before = { s: career.yourStrength(c), cap: career.wageCap(c), fee: career.feeFor(c, 80) };
+  c.perks.push('attack', 'wages', 'fees', 'academy');
+  assert.equal(career.yourStrength(c).att, before.s.att + 1);
+  assert.ok(career.wageCap(c) > before.cap);
+  assert.ok(career.feeFor(c, 80) < before.fee);
+  assert.ok(career.feeFor(c, 80) > career.salePrice(80));
+  assert.equal(career.focusPlaces(c), 4);
+});
+
+test('a loan player arrives for one season, costs no wage and goes back', () => {
+  let c = null;
+  for (let seed = 1; !c; seed++) {
+    const t = drafted(seed);
+    for (let i = 0; i < 7; i++) career.playRound(t, squads);
+    if (t.perkOffer.loan) c = t;
+  }
+  const star = c.perkOffer.loan;
+  assert.ok(star.rating > Math.max(...c.squad.map((p) => p.rating)));
+  assert.ok(!c.offer?.ids.includes(star.id));
+  const bill = career.wageBill(c);
+  career.choosePerk(c, 'loan');
+  career.nextSeason(c, squads);
+  assert.equal(c.squad.length, 12);
+  assert.equal(career.wageBill(c), bill);
+  assert.ok(career.lineup(c).some((p) => p.id === star.id));
+  assert.equal(career.canRelease(c, star.id), false);
+  for (let i = 0; i < 7; i++) { c.offer = null; career.playRound(c, squads); }
+  assert.ok(!c.squad.some((p) => p.id === star.id));
+  assert.equal(career.lineup(c).length, 11);
 });
 
 test('the title takes about ten seasons for a sharp player', () => {

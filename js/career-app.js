@@ -2,7 +2,7 @@
 // taps into moves. app.js owns the page and hands over the pieces both share.
 
 import * as career from './career.js';
-import { DIVISION_NAMES, RULES, UPGRADES, seasonName, wage, wageOf, fee, salePrice } from './career.js';
+import { DIVISION_NAMES, RULES, UPGRADES, PERKS, seasonName, wage, wageOf, salePrice } from './career.js';
 import { loadCareers, writeCareers } from './career-save.js';
 import { loadPl } from './pl-squads.js';
 import { FORMATIONS, STYLES, POSITIONS, headline } from './team.js';
@@ -57,6 +57,23 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
     return top > p.rating ? `can reach ${top}` : 'at his best';
   };
 
+  const loanLine = (p) => `${esc(p.name)}, ${p.rating} ${POSITION_NAME[p.pos].toLowerCase()}, ${from(p)}`;
+
+  /** This summer's three, or what was picked. */
+  function perkChoice() {
+    const x = c();
+    if (!x.perkOffer) return x.loan ? `<p class="hint">Coming on loan: ${loanLine(x.loan)}.</p>` : '';
+    const cards = x.perkOffer.keys.map((key) => `<div class="upgrade"><span><b>${PERKS[key].name}</b><small>${key === 'loan' ? `${loanLine(x.perkOffer.loan)}. One season, no fee or wage.` : PERKS[key].gives}</small></span>
+      <button type="button" class="chip" data-act="c-perk" data-key="${key}">${confirm === `perk${key}` ? 'Tap again' : 'Pick'}</button></div>`);
+    return `<h2 class="group">Pick one perk</h2>${cards.join('')}`;
+  }
+
+  function perkList() {
+    const x = c();
+    const rows = Object.keys(PERKS).filter((k) => career.perkCount(x, k)).map((k) => `<tr><td>${PERKS[k].name}${career.perkCount(x, k) > 1 ? ' ×2' : ''}</td><td>${PERKS[k].gives}</td></tr>`);
+    return rows.length ? `<table><tr><th>Your perks</th><th></th></tr>${rows.join('')}</table>` : '';
+  }
+
   /** What training did over the summer, and what to spend the money on. */
   function summer() {
     const x = c();
@@ -69,7 +86,7 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       return `<div class="upgrade"><span><b>${u.name}</b><small>${u.gives}</small><span class="pips" aria-label="Level ${level} of ${RULES.upgradeCosts.length}">${RULES.upgradeCosts.map((_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span></span>
         <button type="button" class="chip" data-act="c-buy" data-key="${key}" ${cost === null || cost > x.bank ? 'disabled' : ''}>${cost === null ? 'Full' : confirm === `buy${key}` ? 'Tap again' : money(cost)}</button></div>`;
     });
-    return `${gains}<h2 class="group">Upgrades</h2>${shop.join('')}`;
+    return `${perkChoice()}${gains}<h2 class="group">Upgrades</h2>${shop.join('')}`;
   }
 
   function tableHtml() {
@@ -97,7 +114,7 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       return `${head('home', 'Menu', 'Career')}
         <div class="scroll">${slots.join('')}<div class="pad words">
           <p>Start your own club with a modest first eleven and take it from the fourth division to the title.</p>
-          <p>A season is seven matches. The top two go up and the bottom two go down, and going down just means another go. Beat a side and you can sign one of their players, if you can afford the fee and the wages. Players who play get better each summer, and you can spend prize money on your training ground, scouting and stadium.</p>
+          <p>A season is seven matches. The top two go up and the bottom two go down, and going down just means another go. Beat a side and you can sign one of their players, if you can afford the fee and the wages. Players who play get better each summer, and you can spend prize money on your training ground, scouting and stadium. Each summer you also pick a perk. Team-mates from the same club play better together.</p>
           ${failed || keepFailed() ? '<p class="warn">This phone isn’t saving. Check that private browsing is off.</p>' : ''}
         </div>${CREDIT}</div>`;
     },
@@ -134,6 +151,8 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
     'c-club'() {
       const x = c();
       const ended = x.phase === 'ended';
+      if (ended) career.offerPerks(x, squads); // a career saved before perks
+      const choosing = ended && x.perkSeason !== x.season;
       const last = ended ? x.history[x.history.length - 1] : null;
       const next = ended ? null : career.nextRival(x, squads);
       const offers = career.offered(x, squads);
@@ -149,10 +168,10 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
           ${ended ? summer() : ''}
           ${offers.length ? `<button type="button" class="btn offer-note" data-act="c-offer">You can sign a player</button>` : ''}
           ${next ? `<h2 class="group">Match ${x.league.round + 1} of ${RULES.teams - 1}</h2>${versus(next)}${result}` : result}
-          ${tableHtml()}${past}
+          ${tableHtml()}${perkList()}${past}
         </div>${CREDIT}</div>
         <div class="actions">
-          ${ended ? button('c-season', `Start season ${x.season + 1}`, 'go') : button('c-play', `Play ${esc(next.name)}`, 'go')}
+          ${ended ? button('c-season', choosing ? 'Pick a perk first' : `Start season ${x.season + 1}`, 'go', choosing ? 'disabled' : '') : button('c-play', `Play ${esc(next.name)}`, 'go')}
           <div class="pair">${button('c-team', 'Pick team', 'small', ended ? 'disabled' : '')}${button('c-squad', 'Squad', 'small')}</div>
         </div>`;
     },
@@ -160,6 +179,7 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
     'c-team'() {
       const x = c();
       const xi = career.lineup(x);
+      const links = career.linkBonus(x, xi);
       const inXI = new Set(xi.map((p) => p.id));
       const out = xi.find((p) => p.id === selected);
       const can = new Set(career.formationsFor(x.squad));
@@ -168,15 +188,16 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       const rows = [...POSITIONS].reverse().map((pos) => {
         const list = x.squad.filter((p) => p.pos === pos).sort((a, b) => inXI.has(b.id) - inXI.has(a.id) || b.rating - a.rating);
         return `<h2 class="group">${POSITION_NAMES[pos]}</h2>${list.map((p) => row(p, {
-          act: 'c-pick', on: p.id === selected, note: inXI.has(p.id) ? 'Playing' : 'Bench', off: out && !inXI.has(p.id) && p.pos !== out.pos,
+          act: 'c-pick', on: p.id === selected, sub: from(p), note: inXI.has(p.id) ? (links.get(p.id) ? `Playing<br><b class="link-up">+${links.get(p.id)} links</b>` : 'Playing') : 'Bench', off: out && !inXI.has(p.id) && p.pos !== out.pos,
         })).join('')}`;
       });
       return `<div class="turf board"><div class="plainhead">${bar('c-club', 'Done', `Attack ${h.attack}, defence ${h.defence}`)}</div>
-          ${pitch(x.tactics.formation, xi, { paint: () => paint(x.colours) })}</div>
+          ${pitch(x.tactics.formation, xi, { paint: () => paint(x.colours), value: (p) => p.rating + links.get(p.id) })}</div>
         <div class="scroll">
           <section class="choose"><div class="chips">${Object.keys(FORMATIONS).map((f) => chip('c-formation', f, x.tactics.formation === f, !can.has(f))).join('')}</div></section>
           <section class="choose"><div class="chips three">${Object.keys(STYLES).map((k) => chip('c-style', k, x.tactics.style === k)).join('')}</div>
-          <p class="hint">${out ? `Now tap who comes in for ${esc(shortName(out.name))}.` : 'To change a player, tap him, then tap who comes in.'}</p></section>
+          <p class="hint">${out ? `Now tap who comes in for ${esc(shortName(out.name))}.` : 'To change a player, tap him, then tap who comes in.'}</p>
+          <p class="hint">Links: a team-mate from the same club adds ${RULES.links.club} to a rating, or ${RULES.links.season} if from the same season, up to ${RULES.links.max}${career.perkCount(x, 'dressing') ? ', doubled' : ''}. The pitch shows ratings with links.</p></section>
           ${rows.join('')}${CREDIT}</div>
         <div class="actions two">${button('c-best', 'Pick best XI')}${button('c-club', 'Done', 'go')}</div>`;
     },
@@ -187,19 +208,20 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       const rows = [...POSITIONS].reverse().flatMap((pos) => {
         const list = x.squad.filter((p) => p.pos === pos).sort((a, b) => b.rating - a.rating);
         return [`<h2 class="group">${POSITION_NAMES[pos]}</h2>`, ...list.map((p) => row(p, {
-          act: 'c-mark', on: p.id === selected, sub: `${from(p)} · ${money(wageOf(p))} a week<br>${canReach(p)}${x.focus.includes(p.id) ? ' · <b>extra training</b>' : ''}`, note: `${p.apps} games<br>${p.goals} goals, ${p.assists} assists`,
+          act: 'c-mark', on: p.id === selected, sub: `${from(p)} · ${money(wageOf(p))} a week<br>${p.loan ? '<b>on loan this season</b>' : canReach(p)}${x.focus.includes(p.id) ? ' · <b>extra training</b>' : ''}`, note: `${p.apps} games<br>${p.goals} goals, ${p.assists} assists`,
         }))];
       });
       const sellable = chosen && career.canRelease(x, chosen.id);
-      const label = !chosen ? 'Tap a player to sell him' : !sellable ? 'You need him to field a team'
+      const label = !chosen ? 'Tap a player to sell him' : chosen.loan ? 'He goes back in the summer' : !sellable ? 'You need him to field a team'
         : `${confirm === `sell${chosen.id}` ? 'Tap again to sell' : `Sell ${esc(shortName(chosen.name))}`} for ${money(salePrice(chosen.rating))}`;
       const training = chosen && x.focus.includes(chosen.id);
-      const full = x.focus.length >= RULES.train.focusPlayers;
-      const extra = !chosen ? `Extra training (${x.focus.length} of ${RULES.train.focusPlayers})`
-        : training ? 'Stop extra training' : full ? `All ${RULES.train.focusPlayers} places taken` : 'Give extra training';
-      return `${head('c-club', 'Back', 'Squad', `${x.squad.length} of ${RULES.squadMax}`, `<p class="tagline">Each summer, anyone who played ${RULES.train.games} or more matches improves, up to the best season he ever had. Pick ${RULES.train.focusPlayers} for extra training.</p>`)}
+      const places = career.focusPlaces(x);
+      const full = x.focus.length >= places;
+      const extra = !chosen ? `Extra training (${x.focus.length} of ${places})`
+        : training ? 'Stop extra training' : full ? `All ${places} places taken` : 'Give extra training';
+      return `${head('c-club', 'Back', 'Squad', `${x.squad.length} of ${RULES.squadMax}`, `<p class="tagline">Each summer, anyone who played ${RULES.train.games} or more matches improves, up to the best season he ever had. Pick ${career.focusPlaces(x)} for extra training.</p>`)}
         <div class="scroll">${rows.join('')}${CREDIT}</div>
-        <div class="actions">${button('c-focus', extra, training || !chosen || full ? '' : 'go', chosen && (training || !full) ? '' : 'disabled')}
+        <div class="actions">${button('c-focus', extra, training || !chosen || chosen.loan || full ? '' : 'go', chosen && !chosen.loan && (training || !full) ? '' : 'disabled')}
           ${button('c-sell', label, '', sellable ? '' : 'disabled')}</div>`;
     },
 
@@ -211,8 +233,9 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       const [, team] = x.offer.squad.split('|');
       const rows = offers.map((p) => {
         const mine = career.lineup(x).filter((q) => q.pos === p.pos).map((q) => q.rating);
-        return row(p, { act: 'c-mark', on: p.id === selected, note: `Fee ${money(fee(p.rating))}<br>${money(wage(p.rating))} a week`,
-          sub: `${POSITION_NAME[p.pos]} · ${canReach(p)}<br>Yours are rated ${Math.min(...mine)}–${Math.max(...mine)}` });
+        const mates = x.squad.filter((q) => q.team === p.team).length;
+        return row(p, { act: 'c-mark', on: p.id === selected, note: `Fee ${money(career.feeFor(x, p.rating))}<br>${money(wage(p.rating))} a week`,
+          sub: `${POSITION_NAME[p.pos]} · ${canReach(p)}<br>Yours are rated ${Math.min(...mine)}–${Math.max(...mine)}${mates ? ` · links with ${mates}` : ''}` });
       });
       const label = !chosen ? 'Choose a player' : why || `Sign ${esc(shortName(chosen.name))}`;
       return `${head('c-club', 'Back', 'Sign one', '', `<p class="tagline">You beat ${esc(team)}, so one of these ${offers.length} can join you.</p>`)}
@@ -332,6 +355,11 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
     'c-style': ({ value }) => change(() => { c().tactics.style = value; }),
     'c-best': () => { selected = null; change(() => career.pickBest(c())); },
     'c-focus': () => change(() => career.toggleFocus(c(), selected)),
+    'c-perk': ({ key }) => {
+      if (confirm !== `perk${key}`) { confirm = `perk${key}`; render(); return; }
+      confirm = null;
+      change(() => career.choosePerk(c(), key));
+    },
     'c-buy': ({ key }) => {
       if (confirm !== `buy${key}`) { confirm = `buy${key}`; render(); return; }
       confirm = null;

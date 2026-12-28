@@ -188,3 +188,5 @@ header.plainhead .bar .link { color: var(--ink); }
 .pips i.on { background: var(--turf); }
 .row.on .name small b { color: var(--yellow); }
 .row .name small b { display: inline; font-size: inherit; }
+.link-up { color: var(--turf); }
+.row.on .link-up { color: var(--yellow); }

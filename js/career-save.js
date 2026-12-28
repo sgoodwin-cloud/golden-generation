@@ -2,7 +2,7 @@
 // other. No screen code; the browser's storage is passed in.
 
 export const CAREER_KEY = 'golden-generation-career';
-export const CAREER_VERSION = 2;
+export const CAREER_VERSION = 3;
 export const SLOTS = 3;
 
 export const emptyCareers = () => ({ v: CAREER_VERSION, slots: Array(SLOTS).fill(null) });
@@ -20,6 +20,11 @@ export function migrateCareers(data) {
       Object.assign(c, { upgrades: { ground: 0, scouting: 0, stadium: 0 }, focus: [], trained: [] });
     }
     data = { ...data, v: 2 };
+  }
+  if (data.v === 2) {
+    // Version 2 (app version 8) had no perks.
+    for (const c of data.slots) if (c) Object.assign(c, { perks: [], perkOffer: null, perkSeason: 0, loan: null });
+    data = { ...data, v: 3 };
   }
   return data.v === CAREER_VERSION ? data : null;
 }

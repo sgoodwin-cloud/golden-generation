@@ -84,6 +84,9 @@ async function careerRun(label) {
   await page.locator('[data-act="c-mark"]').first().click();
   await shot(`${label}-career-squad`);
   await page.click('.bar [data-act="c-club"]');
+  await shot(`${label}-career-perks`);
+  await page.locator('[data-act="c-perk"]').first().click();
+  await page.locator('[data-act="c-perk"]', { hasText: 'Tap again' }).click();
   await page.locator('.upgrade').last().scrollIntoViewIfNeeded();
   await shot(`${label}-career-upgrades`);
   const buy = page.locator('[data-act="c-buy"]:not([disabled])').first();
