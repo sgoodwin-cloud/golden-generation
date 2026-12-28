@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 28 Dec 2026 (version 9: links and perks, live)
+Last updated: 28 Dec 2026 (version 10: career stats and achievements, on the branch)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -19,7 +19,7 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | Career mode 2 – Career core (version 7) | Done 27 Dec 2026: Stuart played the preview, difficulty feels right; live |
 | Career mode 3 – Growth (version 8) | Done 28 Dec 2026: Stuart approved it; live |
 | Career mode 4 – Depth (version 9) | Done 28 Dec 2026: Stuart approved it; live |
-| Career mode 5 – Career stats and achievements | Not started |
+| Career mode 5 – Career stats and achievements (version 10) | Built, on the branch and preview, waiting for Stuart to play it |
 
 Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golden-generation/
 
@@ -119,6 +119,7 @@ Three slots. Name a club, draft eleven players rated 72 or lower from rolled clu
 | --- | --- |
 | `js/career.js` | The rules: draft, season, table, offers, wages, promotion. `RULES` holds every number. |
 | `js/career-save.js` | The three slots, under their own storage key, so quick play's save and records are untouched. |
+| `js/career-record.js` | A club’s running figures and achievements. |
 | `js/career-app.js` | The screens. `js/app.js` hands it the shared pieces. |
 | `js/pl-squads.js` | Reads `data/pl.json`. |
 | `tools/career-bot.js`, `tools/career-sim.js` | `npm run career-sim`: careers played by a bot, to set the numbers. |
@@ -128,7 +129,8 @@ Three slots. Name a club, draft eleven players rated 72 or lower from rolled clu
 - Career mode counts every rating point in full. Quick play softens ratings below 76, which made signings in the lower divisions hard to feel.
 - Training happens when a season ends: 1 point for anyone with 4 or more games, plus 1 a training ground level, plus 1 for up to three chosen for extra training. Nobody passes the best rating he has in any season. Wages stay at what he signed for (`signedAt`); fees and sale prices follow his current rating.
 - Upgrades (between seasons, three levels each at £300k, £900k, £2m): training ground, scouting (one more signing choice a level) and stadium (20% more prize money a level).
-- The career save is version 3; version 1 and 2 careers are upgraded.
+- The career save is version 4; versions 1 to 3 are upgraded. Before version 10 no figures were kept, so an older club’s streaks, biggest win and sold players count from then (the Stats tab says so).
+- Honours (per club): a Stats tab (honours, matches, scorers, assists, games, money) and an Achievements tab. Figures are kept in `c.record` as matches are played; achievements are tested against them and `c.awards` notes the season each was unlocked, so a later sale can’t take one away. Those with several parts list what is done and what is missing.
 - Links (your side only): each team-mate in the XI from the same club adds 1 to a rating, or 2 from the same season, up to 3. Same season alone, as first designed, almost never happens, so the same club counts too.
 - Perks: one of three after every season, needed before the next starts. Nine of them (`PERKS`), lasting, most takeable twice; the loan brings a better player for one season with no fee or wage.
 - Balance (200 careers): a bot that always takes the best wins the title in a median of 10 seasons (10th to 90th: 8 to 12); one that drafts loosely and signs half the time, 13. The bottom division is as it was in version 7; the top three were made stronger to make room for growth, links and perks.

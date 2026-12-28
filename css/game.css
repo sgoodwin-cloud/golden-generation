@@ -190,3 +190,5 @@ header.plainhead .bar .link { color: var(--ink); }
 .row .name small b { display: inline; font-size: inherit; }
 .link-up { color: var(--turf); }
 .row.on .link-up { color: var(--yellow); }
+.pair.three { grid-template-columns: repeat(3, 1fr); }
+.tabs.honours { padding-top: 8px; }

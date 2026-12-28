@@ -84,6 +84,12 @@ async function careerRun(label) {
   await page.locator('[data-act="c-mark"]').first().click();
   await shot(`${label}-career-squad`);
   await page.click('.bar [data-act="c-club"]');
+  await page.click('.actions [data-act="c-honours"]');
+  await shot(`${label}-career-stats`);
+  await page.locator('[data-tab="awards"]').click();
+  await page.locator('[data-act="c-expand"]').first().click();
+  await shot(`${label}-career-awards`);
+  await page.click('.bar [data-act="c-club"]');
   await shot(`${label}-career-perks`);
   await page.locator('[data-act="c-perk"]').first().click();
   await page.locator('[data-act="c-perk"]', { hasText: 'Tap again' }).click();

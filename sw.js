@@ -1,7 +1,7 @@
 // Bump VERSION whenever the app changes, together with APP_VERSION in js/app.js: the number after
 // 'golden-generation-v' must equal APP_VERSION, or installs fail on purpose.
 const PREFIX = 'golden-generation-v';
-const VERSION = 'golden-generation-v9';
+const VERSION = 'golden-generation-v10';
 // Every file the app needs offline. Add any new file here (test/offline.test.js checks).
 const CORE = [
   './',
@@ -13,6 +13,7 @@ const CORE = [
   './js/app.js',
   './js/career.js',
   './js/career-app.js',
+  './js/career-record.js',
   './js/career-save.js',
   './js/pl-squads.js',
   './data/pl.json',

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as career from '../js/career.js';
 import { loadCareers, writeCareers, emptyCareers, migrateCareers, CAREER_KEY } from '../js/career-save.js';
+import { achievements, unlock, leaders } from '../js/career-record.js';
 import { loadPl } from '../js/pl-squads.js';
 import { playCareer, simulate } from '../tools/career-bot.js';
 
@@ -169,10 +170,10 @@ test('a version 1 career is upgraded, not wiped', () => {
   career.playRound(c, squads);
   career.playRound(c, squads);
   const old = copy(c);
-  for (const k of ['upgrades', 'focus', 'trained', 'perks', 'perkOffer', 'perkSeason', 'loan']) delete old[k];
+  for (const k of ['upgrades', 'focus', 'trained', 'perks', 'perkOffer', 'perkSeason', 'loan', 'record', 'awards', 'news']) delete old[k];
   for (const p of old.squad) { delete p.signedAt; delete p.seasonApps; }
   const up = migrateCareers({ v: 1, slots: [old, null, null] });
-  assert.equal(up.v, 3);
+  assert.equal(up.v, 4);
   assert.equal(up.slots[0].squad.find((p) => p.apps === 2).seasonApps, 2);
   assert.equal(career.wageBill(up.slots[0]), career.wageBill(c));
   career.playRound(up.slots[0], squads);
@@ -226,6 +227,57 @@ test('a loan player arrives for one season, costs no wage and goes back', () => 
   for (let i = 0; i < 7; i++) { c.offer = null; career.playRound(c, squads); }
   assert.ok(!c.squad.some((p) => p.id === star.id));
   assert.equal(career.lineup(c).length, 11);
+});
+
+test('the figures follow the matches and outlast a sale', () => {
+  const c = drafted(3);
+  for (let i = 0; i < 7; i++) career.playRound(c, squads);
+  const [h] = c.history;
+  const r = c.record;
+  assert.deepEqual([r.played, r.won, r.drawn, r.lost, r.gf, r.ga], [7, h.w, h.d, h.l, h.gf, h.ga]);
+  assert.equal(leaders(c, 'goals', 99).reduce((n, p) => n + p.goals, 0), h.gf);
+  c.squad.push({ ...c.squad[0], id: 1 });
+  c.record.players[c.squad[0].id].goals = 99;
+  const gone = c.squad[0];
+  if (career.canRelease(c, gone.id)) career.release(c, gone.id);
+  assert.equal(leaders(c, 'goals')[0].name, gone.name);
+  assert.equal(c.record.sold, 1);
+});
+
+test('achievements unlock once, stay, and say what is still missing', () => {
+  const c = drafted(3);
+  c.record.won = 24;
+  c.record.perks.push('attack');
+  unlock(c, career.CONTEXT);
+  const staff = achievements(c, career.CONTEXT).find((a) => a.id === 'staff');
+  assert.equal(staff.have, 1);
+  assert.equal(staff.parts[0].missing.length, Object.keys(career.PERKS).length - 1);
+  assert.equal(c.awards['wins-0'], undefined);
+  c.record.won = 25;
+  c.record.mostLinked = 8;
+  unlock(c, career.CONTEXT);
+  assert.equal(c.awards['wins-0'], 1);
+  assert.ok(c.news.includes('chemistry'));
+  c.record.mostLinked = 0;
+  c.season = 4;
+  unlock(c, career.CONTEXT);
+  assert.equal(c.awards.chemistry, 1);
+  assert.equal(achievements(c, career.CONTEXT).find((a) => a.id === 'chemistry').season, 1);
+});
+
+test('a version 3 career gets its figures from what it still holds', () => {
+  const c = drafted(3);
+  for (let i = 0; i < 7; i++) career.playRound(c, squads);
+  career.choosePerk(c, c.perkOffer.keys[0]);
+  career.nextSeason(c, squads);
+  career.playRound(c, squads);
+  const old = copy(c);
+  for (const k of ['record', 'awards', 'news']) delete old[k];
+  const up = migrateCareers({ v: 3, slots: [null, old, null] }).slots[1];
+  assert.equal(up.record.played, 8);
+  assert.equal(up.record.gf, c.record.gf);
+  assert.ok(up.record.partial);
+  career.playRound(up, squads);
 });
 
 test('the title takes about ten seasons for a sharp player', () => {

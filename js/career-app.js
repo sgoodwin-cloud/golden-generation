@@ -4,6 +4,7 @@
 import * as career from './career.js';
 import { DIVISION_NAMES, RULES, UPGRADES, PERKS, seasonName, wage, wageOf, salePrice } from './career.js';
 import { loadCareers, writeCareers } from './career-save.js';
+import { achievements, leaders, TIERS, TIER_NAMES } from './career-record.js';
 import { loadPl } from './pl-squads.js';
 import { FORMATIONS, STYLES, POSITIONS, headline } from './team.js';
 import { shortName, POSITION_NAMES, POSITION_NAME } from './labels.js';
@@ -35,6 +36,8 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
   let confirm = null; // the second tap a destructive button is waiting for
   let failed = false;
   let ticking = 0;
+  let tab = 'stats'; // which half of the honours screen is showing
+  const expanded = new Set(); // achievement lists left open
   let finishNow = null;
 
   const c = () => save.slots[slot];
@@ -87,6 +90,63 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
         <button type="button" class="chip" data-act="c-buy" data-key="${key}" ${cost === null || cost > x.bank ? 'disabled' : ''}>${cost === null ? 'Full' : confirm === `buy${key}` ? 'Tap again' : money(cost)}</button></div>`;
     });
     return `${perkChoice()}${gains}<h2 class="group">Upgrades</h2>${shop.join('')}`;
+  }
+
+  const table = (heading, rows) => `<table><tr><th>${heading}</th><th></th></tr>${rows.map(([k, v]) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`).join('')}</table>`;
+
+  function statsHtml() {
+    const x = c();
+    const r = x.record;
+    if (!r.played) return '<p class="empty-note">Nothing yet. Play a match and it shows up here.</p>';
+    const count = (outcome) => x.history.filter((h) => h.outcome === outcome).length;
+    const best = [...x.history].sort((a, b) => a.division - b.division || a.pos - b.pos)[0];
+    const deal = (d) => (d ? `${esc(d.name)}, ${money(d.fee)}` : '–');
+    const ranking = (heading, key) => {
+      const list = leaders(x, key);
+      return list.length ? `<table><tr><th>${heading}</th><th></th></tr>${list.map((p) => `<tr><td>${esc(p.name)}</td><td><b>${p[key]}</b></td></tr>`).join('')}</table>` : '';
+    };
+    return `${r.partial ? '<p class="hint">This club started before figures were kept, so players already sold, streaks and biggest wins count from version 10.</p>' : ''}
+      ${table('Honours', [['Titles', count('champions')], ['Promotions', count('up')], ['Relegations', count('down')], ['Best finish', best ? `${ordinal(best.pos)}, ${DIVISION_NAMES[best.division].toLowerCase()}` : '–']])}
+      ${table('Matches', [['Played', r.played], ['Won, drawn, lost', `${r.won}, ${r.drawn}, ${r.lost}`], ['Won', `${Math.round((100 * r.won) / r.played)}%`], ['Goals scored', r.gf], ['Goals let in', r.ga], ['Clean sheets', r.cleanSheets],
+        ['Longest winning run', r.bestWinRun], ['Longest unbeaten run', r.bestUnbeatenRun], ['Biggest win', r.biggestWin ? `${r.biggestWin.score[0]}–${r.biggestWin.score[1]} v ${esc(r.biggestWin.opponent)}` : '–'], ['Different clubs beaten', r.beaten.length]])}
+      ${ranking('Top scorers', 'goals')}${ranking('Most assists', 'assists')}${ranking('Most games', 'apps')}
+      ${table('Money', [['Prize money', money(r.prizes)], ['Spent on signings', money(r.spent)], ['Raised from sales', money(r.sales)], ['Record signing', deal(r.recordSigning)], ['Record sale', deal(r.recordSale)]])}`;
+  }
+
+  const meter = (have, total) => `<span class="meter" aria-hidden="true"><i style="width:${(100 * have) / total}%"></i></span>`;
+
+  function awardCard(a) {
+    const got = a.season !== null;
+    const head = `<span class="mark" aria-hidden="true">${got ? '✓' : ''}</span>
+      <span class="what"><b>${a.title}</b><small>${a.how}</small>
+        ${got ? `<small class="when">Unlocked in season ${a.season}</small>` : ''}
+        ${a.parts ? `${meter(a.have, a.total)}<small class="when">${a.have} of ${a.total} · ${expanded.has(a.id) ? 'Hide the list' : got ? 'Show the list' : 'Show what’s missing'}</small>` : ''}</span>`;
+    const cls = `award${got ? ' got' : ''}`;
+    if (!a.parts) return `<div class="${cls}">${head}<span class="sr">${got ? 'Unlocked' : 'Locked'}</span></div>`;
+    const open = expanded.has(a.id);
+    const names = (items, ticked) => `<ul class="names${ticked ? ' ticked' : ''}">${items.map((i) => `<li>${ticked ? '✓ ' : ''}${i.name}</li>`).join('')}</ul>`;
+    return `<button type="button" class="${cls}" data-act="c-expand" data-id="${a.id}" aria-expanded="${open}">${head}</button>${open ? `<div class="pad detail">${a.parts.map((p) => `
+      <h3>${p.label}: still needed (${p.missing.length})</h3>${p.missing.length ? names(p.missing, false) : '<p class="hint">None. All done.</p>'}
+      ${p.done.length ? `<h3>Done (${p.done.length})</h3>${names(p.done, true)}` : ''}`).join('')}</div>` : ''}`;
+  }
+
+  function tierCard(key, list) {
+    const medals = list.filter((a) => a.tier === key);
+    const next = medals.find((a) => a.season === null);
+    const aim = next || medals[medals.length - 1];
+    return `<div class="award${next ? '' : ' got'}"><span class="mark" aria-hidden="true">${next ? '' : '✓'}</span>
+      <span class="what"><b>${TIERS[key].title}</b>
+        <span class="medals">${medals.map((a, i) => `<span class="medal m${i}${a.season !== null ? ' on' : ''}">${a.season !== null ? '✓ ' : ''}${TIER_NAMES[i]} ${a.total}</span>`).join('')}</span>
+        ${meter(aim.have, aim.total)}
+        <small class="when">${aim.have} of ${aim.total} ${TIERS[key].unit}</small></span></div>`;
+  }
+
+  /** What the last move unlocked, as a line that opens the list. */
+  function news() {
+    const x = c();
+    if (!x.news.length) return '';
+    const fresh = achievements(x, career.CONTEXT).filter((a) => x.news.includes(a.id));
+    return `<button type="button" class="unlocked" data-act="c-awards"><b>${fresh.length === 1 ? 'Achievement' : `${fresh.length} achievements`} unlocked</b> ${fresh.map((a) => a.title).join(', ')}</button>`;
   }
 
   function tableHtml() {
@@ -164,6 +224,7 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
           <h1 class="big page-title club-name">${esc(x.name)}</h1>
           <div class="purse"><span>Bank <b>${money(x.bank)}</b></span><span>Wages <b>${money(career.wageBill(x))}</b> of ${money(career.wageCap(x))} a week</span></div></header>
         <div class="scroll"><div class="pad">
+          ${news()}
           ${summary}
           ${ended ? summer() : ''}
           ${offers.length ? `<button type="button" class="btn offer-note" data-act="c-offer">You can sign a player</button>` : ''}
@@ -172,8 +233,21 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
         </div>${CREDIT}</div>
         <div class="actions">
           ${ended ? button('c-season', choosing ? 'Pick a perk first' : `Start season ${x.season + 1}`, 'go', choosing ? 'disabled' : '') : button('c-play', `Play ${esc(next.name)}`, 'go')}
-          <div class="pair">${button('c-team', 'Pick team', 'small', ended ? 'disabled' : '')}${button('c-squad', 'Squad', 'small')}</div>
+          <div class="pair three">${button('c-team', 'Pick team', 'small', ended ? 'disabled' : '')}${button('c-squad', 'Squad', 'small')}${button('c-honours', 'Honours', 'small')}</div>
         </div>`;
+    },
+
+    'c-honours'() {
+      const x = c();
+      const list = achievements(x, career.CONTEXT);
+      const got = list.filter((a) => a.season !== null).length;
+      const section = (group, title) => `<h2 class="group">${title}</h2>${list.filter((a) => a.group === group).map(awardCard).join('')}`;
+      const half = (key, label) => `<button type="button" class="chip${tab === key ? ' on' : ''}" data-act="c-tab" data-tab="${key}" aria-pressed="${tab === key}">${label}</button>`;
+      return `${head('c-club', 'Back', 'Honours', `${got} of ${list.length} unlocked`)}
+        <div class="tabs honours">${half('stats', 'Stats')}${half('awards', 'Achievements')}</div>
+        <div class="scroll">${tab === 'stats' ? `<div class="pad">${statsHtml()}</div>`
+          : `${section('collection', 'Collections')}${section('feat', 'Feats')}<h2 class="group">Milestones</h2>${Object.keys(TIERS).map((k) => tierCard(k, list)).join('')}`}${CREDIT}</div>
+        <div class="actions">${button('c-club', 'Back to the club', 'go')}</div>`;
     },
 
     'c-team'() {
@@ -251,7 +325,7 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       return `<header class="turf head">${bar('c-club', 'Club', `Season ${m.season}, match ${m.round + 1}`)}
           <div class="score"><span class="team">${esc(c().name)}</span><span class="goals" id="c-score">0–0</span><span class="team">${esc(m.opponent)}</span></div>
           <div class="clock" id="c-clock"></div></header>
-        <div class="scroll" data-act="c-finish"><div id="c-goals"></div><p class="verdict" id="c-verdict"></p>${CREDIT}</div>
+        <div class="scroll" data-act="c-finish"><div id="c-goals"></div><p class="verdict" id="c-verdict"></p><div id="c-news" class="pad"></div>${CREDIT}</div>
         <div class="actions">${button('c-on', 'Full time', 'go', 'id="c-on"')}</div>`;
     },
   };
@@ -281,6 +355,7 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
       el('c-clock').textContent = 'Full time';
       const [us, them] = m.score;
       el('c-verdict').textContent = `${us > them ? 'Won' : us < them ? 'Lost' : 'Drawn'}${m.earned ? `. ${money(m.earned)} prize money` : ''}`;
+      el('c-news').innerHTML = news();
       el('c-on').textContent = c().offer ? 'Sign a player' : c().phase === 'ended' ? 'See how you finished' : 'Continue';
     };
     if (still) return finishNow();
@@ -336,6 +411,10 @@ export function careerMode({ app, storage, esc, button, pitch, go, render, still
     'c-add': () => { career.draftPick(c(), squads, selected); keep(); resume(); },
     'c-club': () => to('c-club'),
     'c-team': () => to('c-team'),
+    'c-honours': () => { tab = 'stats'; to('c-honours'); },
+    'c-awards': () => { tab = 'awards'; to('c-honours'); },
+    'c-tab': (data) => { tab = data.tab; render(); app.querySelector('.scroll').scrollTop = 0; },
+    'c-expand': ({ id }) => { if (!expanded.delete(id)) expanded.add(id); render(); },
     'c-squad': () => to('c-squad'),
     'c-offer': () => to('c-offer'),
     'c-pick': ({ id }) => {

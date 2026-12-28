@@ -6,6 +6,9 @@
 import { hashSeed, makeRng } from './rng.js';
 import { FORMATIONS, POSITIONS, bestXI, strength } from './team.js';
 import { playMatch } from './match.js';
+import {
+  newRecord, recordMatch, recordSigning, recordSale, recordPerk, recordSummer, unlock,
+} from './career-record.js';
 
 export const RULES = {
   draftLimit: 72, // the first XI comes from players rated this or lower
@@ -59,6 +62,9 @@ const noUpgrades = () => ({ ground: 0, scouting: 0, stadium: 0 });
 // Career mode counts every rating point in full (quick play softens the low
 // end), so that a better signing is felt even in the bottom division.
 const worth = (r) => r;
+
+/** What the achievements need to know about the rules. */
+export const CONTEXT = { get perks() { return PERKS; } };
 
 export const DIVISION_NAMES = { 1: 'Top division', 2: 'Second division', 3: 'Third division', 4: 'Fourth division' };
 
@@ -120,6 +126,7 @@ export function newCareer({ name, colours, formation, seed }) {
     league: null, last: null, offer: null, history: [],
     upgrades: noUpgrades(), focus: [], trained: [],
     perks: [], perkOffer: null, perkSeason: 0, loan: null,
+    record: newRecord(), awards: {}, news: [],
   };
 }
 
@@ -161,6 +168,7 @@ export function draftPick(c, squads, id) {
   c.squad.push(signed(player, index(squads).byKey.get(c.draft.current)));
   if (c.squad.length < 11) return draftRoll(c, squads);
   c.draft = null;
+  c.record.original = c.squad.map((p) => p.id);
   return startSeason(c, squads);
 }
 
@@ -317,6 +325,8 @@ export function playRound(c, squads) {
   const round = c.league.round;
   const xi = lineup(c);
   const on = playing(c);
+  const linked = [...linkBonus(c, xi).values()].filter(Boolean).length;
+  c.news = [];
   const me = { name: c.name, xi: on, strength: yourStrength(c, on) };
   let mine = null;
   fixtures(round).forEach(([a, b], i) => {
@@ -337,9 +347,11 @@ export function playRound(c, squads) {
     if (helper) helper.assists++;
   }
 
+  recordMatch(c, mine, xi, linked);
   const win = prizeMoney(c, RULES.divisions[c.division].win);
   const earned = mine.winner === 0 ? win : mine.winner === null ? Math.round(win / 3) : 0;
   c.bank += earned;
+  c.record.prizes += earned;
   c.offer = mine.winner === 0 ? makeOffer(c, mine.opponent) : null;
   c.last = {
     season: c.season, round, opponent: mine.opponent.label, score: mine.score, earned,
@@ -347,6 +359,7 @@ export function playRound(c, squads) {
   };
   c.league.round++;
   if (c.league.round === RULES.teams - 1) endSeason(c, squads);
+  unlock(c, CONTEXT);
   return c;
 }
 
@@ -359,6 +372,7 @@ function endSeason(c, squads) {
   const down = c.division < 4 && pos > RULES.teams - 2;
   const prize = prizeMoney(c, RULES.divisions[c.division].season * (RULES.teams + 1 - pos) / RULES.teams);
   c.bank += prize;
+  c.record.prizes += prize;
   const top = [...c.squad].sort((a, b) => b.goals - a.goals)[0];
   c.history.push({
     season: c.season, division: c.division, pos, w: you.w, d: you.d, l: you.l, gf: you.gf, ga: you.ga, prize,
@@ -368,6 +382,7 @@ function endSeason(c, squads) {
   c.phase = 'ended';
   sendLoanBack(c);
   train(c, squads);
+  recordSummer(c);
   offerPerks(c, squads);
 }
 
@@ -410,6 +425,8 @@ export function choosePerk(c, key) {
   else c.perks.push(key);
   c.perkOffer = null;
   c.perkSeason = c.season;
+  recordPerk(c, key);
+  unlock(c, CONTEXT);
   return c;
 }
 
@@ -435,6 +452,7 @@ export function buyUpgrade(c, key) {
   if (c.phase !== 'ended' || cost === null || cost > c.bank) throw new Error('That upgrade can’t be bought now');
   c.bank -= cost;
   c.upgrades[key]++;
+  unlock(c, CONTEXT);
   return c;
 }
 
@@ -484,8 +502,10 @@ function join(c, player) {
 export function sign(c, squads, id) {
   const player = offered(c, squads).find((p) => p.id === id);
   if (!player || blocked(c, player)) throw new Error('That player can’t be signed');
-  c.bank -= feeFor(c, player.rating);
+  const cost = feeFor(c, player.rating);
+  c.bank -= cost;
   join(c, signed(player, player));
+  recordSigning(c, player, cost);
   c.offer = null;
   return c;
 }
@@ -501,6 +521,7 @@ export function release(c, id) {
   if (!canRelease(c, id)) throw new Error('You need him to field a team');
   const player = c.squad.find((p) => p.id === id);
   c.bank += salePrice(player.rating);
+  recordSale(c, player, salePrice(player.rating));
   c.squad = c.squad.filter((p) => p !== player);
   c.focus = c.focus.filter((x) => x !== id);
   c.tactics.xi = c.tactics.xi.filter((x) => x !== id);

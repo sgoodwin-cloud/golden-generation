@@ -1,8 +1,11 @@
 // The three career slots, saved apart from quick play so neither can disturb the
 // other. No screen code; the browser's storage is passed in.
 
+import { recordFromOld, unlock } from './career-record.js';
+import { CONTEXT } from './career.js';
+
 export const CAREER_KEY = 'golden-generation-career';
-export const CAREER_VERSION = 3;
+export const CAREER_VERSION = 4;
 export const SLOTS = 3;
 
 export const emptyCareers = () => ({ v: CAREER_VERSION, slots: Array(SLOTS).fill(null) });
@@ -25,6 +28,16 @@ export function migrateCareers(data) {
     // Version 2 (app version 8) had no perks.
     for (const c of data.slots) if (c) Object.assign(c, { perks: [], perkOffer: null, perkSeason: 0, loan: null });
     data = { ...data, v: 3 };
+  }
+  if (data.v === 3) {
+    // Version 3 (app version 9) kept no figures. Start from what it still knows.
+    for (const c of data.slots) {
+      if (!c) continue;
+      Object.assign(c, { record: recordFromOld(c), awards: {}, news: [] });
+      unlock(c, CONTEXT);
+      c.news = [];
+    }
+    data = { ...data, v: 4 };
   }
   return data.v === CAREER_VERSION ? data : null;
 }
