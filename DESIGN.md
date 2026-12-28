@@ -1,6 +1,6 @@
 # Golden Generation – DESIGN
 
-Last updated: 28 Dec 2026 (version 9: links and perks, on the branch)
+Last updated: 28 Dec 2026 (version 9: links and perks, live)
 
 Roll a country and a World Cup, draft one player, repeat to an XI, then try to win all seven matches without conceding.
 
@@ -18,7 +18,7 @@ Roll a country and a World Cup, draft one player, repeat to an XI, then try to w
 | Career mode 1 – Player data | Done 27 Dec 2026: Stuart checked the ratings |
 | Career mode 2 – Career core (version 7) | Done 27 Dec 2026: Stuart played the preview, difficulty feels right; live |
 | Career mode 3 – Growth (version 8) | Done 28 Dec 2026: Stuart approved it; live |
-| Career mode 4 – Depth (version 9) | Built, on the branch and preview, waiting for Stuart to play it |
+| Career mode 4 – Depth (version 9) | Done 28 Dec 2026: Stuart approved it; live |
 | Career mode 5 – Career stats and achievements | Not started |
 
 Live address (GitHub Pages, from `main`): https://sgoodwin-cloud.github.io/golden-generation/
